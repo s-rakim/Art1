@@ -2,13 +2,13 @@
 # Marketplace API, background worker and migration runner in one image.
 # Builds natively for linux/amd64 and linux/arm64 (Oracle Ampere).
 
-FROM python:3.12-slim-bookworm AS build
+FROM python:3.15-slim-bookworm AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /venv
 COPY api/requirements.txt /tmp/requirements.txt
 RUN /venv/bin/pip install --upgrade pip && /venv/bin/pip install -r /tmp/requirements.txt
 
-FROM python:3.12-slim-bookworm
+FROM python:3.15-slim-bookworm
 # psql for the migration runner; tini to reap processes and pass signals.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends postgresql-client tini \
