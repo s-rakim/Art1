@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { money } from "@/lib/format";
+import { productHref } from "@/lib/links";
 import type { ProductCard } from "@/lib/types";
 import { CheckCircle } from "./icons";
 import { ProductImage } from "./product-image";
@@ -23,12 +24,12 @@ export function Widget({ title, icon, more, children }: { title: string; icon: R
   );
 }
 
-/** One product as a dashboard item: thumbnail, name, store, price. */
+/** One product as a dashboard item: photo, name, store, price. Opens the item on its stall's page. */
 export function ProductItem({ p, note }: { p: ProductCard; note?: string }) {
   const off = p.compare_at_cents && p.compare_at_cents > p.price_cents ? Math.round((1 - p.price_cents / p.compare_at_cents) * 100) : 0;
   return (
-    <Link href={`/p/${p.slug}`} className="widget-item">
-      <span className="h-[44px] w-[44px] shrink-0 overflow-hidden rounded-element">
+    <Link href={productHref(p)} className="widget-item">
+      <span className="h-[52px] w-[52px] shrink-0 overflow-hidden rounded-element bg-background-dark">
         <ProductImage src={p.image_url} art={p.art} alt="" />
       </span>
       <span className="min-w-0 flex-1">

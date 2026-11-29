@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Message } from "@/components/icons";
 import { ProductGrid } from "@/components/product-card";
+import { StoreBand } from "@/components/store-band";
 import { StoreSwitcher } from "@/components/store-switcher";
 import { Breadcrumbs } from "@/components/ui";
 import { api } from "@/lib/api";
 import { forSwitcher } from "@/lib/switcher";
-import { compact, pct, shortDate } from "@/lib/format";
+import { compact, pct } from "@/lib/format";
 import { parseQuery, type SP } from "@/lib/query";
 import { safeSlug } from "@/lib/safe";
 
@@ -40,28 +40,7 @@ export default async function StorePage({ params, searchParams }: { params: Para
           <StoreSwitcher key={store.slug} stores={stalls} current={store.slug} compactCards />
         </div>
       )}
-      {/* Laid out like a Nextcloud profile page: a primary band with a large avatar. */}
-      <section className="mx-4 rounded-large bg-primary-element text-primary-element-text md:mx-6">
-        <div className="px-5 pt-6 pb-6 md:px-7">
-          <div className="flex flex-wrap items-center justify-between gap-6">
-            <div className="flex min-w-0 items-center gap-4">
-              <span aria-hidden className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-primary-element-text text-[30px] font-semibold text-primary-element">
-                {store.name.slice(0, 1).toUpperCase()}
-              </span>
-              <div className="min-w-0">
-              <p className="text-[14px] opacity-90">
-                {store.verified ? "Verified store" : "Independent store"} · {store.country} · since {shortDate(store.joined_at)}
-              </p>
-              <h1 className="heading mt-1 text-[26px]">{store.name}</h1>
-              <p className="mt-1 max-w-xl text-[16px] opacity-90">{store.tagline}</p>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <a href="#contact" className="btn border-transparent bg-primary-element-text text-primary-element hover:opacity-90"><Message size={18} /> Contact</a>
-            </div>
-          </div>
-        </div>
-      </section>
+      <StoreBand store={store} />
 
       <div className="px-4 md:px-6">
         <dl className="grid grid-cols-2 border-b border-border sm:grid-cols-5">
