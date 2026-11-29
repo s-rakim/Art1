@@ -3838,14 +3838,30 @@ export interface components {
         };
         /** PaymentCheck */
         PaymentCheck: {
-            /** Due Cents */
+            /**
+             * Due Cents
+             * @description Still to collect for this parcel.
+             */
             due_cents: number;
-            /** Paid Cents */
+            /**
+             * Paid Cents
+             * @description Paid towards this parcel.
+             */
             paid_cents: number;
             /** Payment Confirmed */
             payment_confirmed: boolean;
             /** Currency */
             currency: string;
+            /**
+             * Order Paid Cents
+             * @description Paid towards the whole order, all stores.
+             */
+            order_paid_cents: number;
+            /**
+             * Order Due Cents
+             * @description Still owed on the whole order, all stores.
+             */
+            order_due_cents: number;
             /**
              * Matches
              * @default []
@@ -10030,7 +10046,7 @@ export interface operations {
     audit_api_v1_admin_audit_get: {
         parameters: {
             query?: {
-                entity?: ("sheet_entries" | "payment_receipts") | null;
+                entity?: ("sheet_entries" | "payment_receipts" | "payouts" | "app_settings") | null;
                 entity_id?: string | null;
                 store_id?: string | null;
                 page?: number;
