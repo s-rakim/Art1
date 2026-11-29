@@ -13,6 +13,7 @@ import httpx
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from pydantic import TypeAdapter, ValidationError
 
+from .. import payments_bank as bank
 from .. import schemas as s
 from ..auth import CurrentUser, User
 from ..common import Paging, paging, slugify, unique_suffix
@@ -999,6 +1000,7 @@ async def request_payout(body: s.PayoutIn, ctx: ActiveSeller, conn: Conn, settin
     if body.amount_cents < settings.payout_minimum_cents:
         raise ApiError(422, "below_minimum", f"The minimum payout is {settings.payout_minimum_cents} cents.")
     async with conn.transaction():
+        await bank.set_actor(conn, ctx.user.id)
         # Serialise payout requests per store so two at once can't both pass
         # the balance check.
         await conn.execute("select 1 from stores where id = $1 for update", ctx.store_id)
