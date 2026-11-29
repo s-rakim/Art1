@@ -192,10 +192,12 @@ class PaymentMatch(s.BaseModel):
 
 
 class PaymentCheck(s.BaseModel):
-    due_cents: int
-    paid_cents: int
+    due_cents: int = Field(description="Still to collect for this parcel.")
+    paid_cents: int = Field(description="Paid towards this parcel.")
     payment_confirmed: bool
     currency: str
+    order_paid_cents: int = Field(description="Paid towards the whole order, all stores.")
+    order_due_cents: int = Field(description="Still owed on the whole order, all stores.")
     matches: list[PaymentMatch] = []
 
 

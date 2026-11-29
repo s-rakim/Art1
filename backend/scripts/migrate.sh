@@ -44,6 +44,22 @@ if [ -f "$lockdown" ]; then
   "${psql_cmd[@]}" --single-transaction -f "$lockdown" >/dev/null
 fi
 
+# The site runs in one currency, CURRENCY in .env. The stall plans and
+# placement slots that the first migration creates start out in USD, and
+# products take their currency from the store's plan, so without this a KES
+# site would list everything in USD and every M-Pesa payment would be
+# refused at the door as the wrong currency.
+if [ -n "${CURRENCY:-}" ]; then
+  if [[ ! "$CURRENCY" =~ ^[A-Z]{3}$ ]]; then
+    echo "CURRENCY must be a three letter code such as KES, not '$CURRENCY'" >&2
+    exit 1
+  fi
+  "${psql_cmd[@]}" --single-transaction -v cur="$CURRENCY" <<'SQL'
+update store_plans set currency = :'cur' where currency <> :'cur';
+update placement_slots set currency = :'cur' where currency <> :'cur';
+SQL
+fi
+
 echo "migrations done ($applied applied)"
 
 if [ "${SEED_DEMO:-false}" = "true" ]; then

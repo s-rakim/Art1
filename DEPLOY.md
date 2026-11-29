@@ -354,6 +354,7 @@ and uploads still go to your Supabase project.
 | `migrate` exits with `connection refused` or hangs | Using the direct connection (IPv6) instead of the session pooler |
 | Everyone gets 401 after signing in | `SUPABASE_URL` doesn't match the project, or the JWT secret is wrong. With the newer signing keys, leave the secret empty |
 | Live map and order updates don't arrive | `DATABASE_URL` points at the transaction pooler (port 6543). Use the session pooler on 5432 |
+| `docker compose logs api` shows `could not sync roles` | The API can't reach `SUPABASE_URL`, or the service role key is wrong. Rights still come from the database, so nobody gets more access than they should, but a newly hired rider or approved vendor may be sent to the wrong page until this is fixed and they sign in again. Check with `docker compose exec api python -c "import urllib.request,os; urllib.request.urlopen(os.environ['SUPABASE_URL'], timeout=5)"`: an HTTP error such as 404 means it's reachable; a timeout or a name error means it isn't |
 | Photo or video upload fails with `uploads_disabled` | `SUPABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` is missing from `.env` |
 | Photo or video upload fails with `upload_failed` | The service role key is wrong, or the storage buckets weren't created (check `docker compose logs migrate`) |
 | Portal shows "Sign-in isn't set up on this server yet" | `SUPABASE_URL` or `SUPABASE_ANON_KEY` is empty in `.env` |

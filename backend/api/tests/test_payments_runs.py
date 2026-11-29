@@ -183,8 +183,11 @@ async def test_payment_flow_at_the_door(actor, admin, db):
     assert all(m["code"].startswith("•") for m in found)
 
     r = await rider.post(f"{API}/rider/deliveries/{did}/payment", json={"code": first})
-    assert r.status_code == 200 and r.json()["payment_confirmed"] is False and r.json()["due_cents"] == due
-    assert r.json()["paid_cents"] == due - 400
+    # Part paid: the rider sees what's left to collect on this parcel.
+    assert r.status_code == 200 and r.json()["payment_confirmed"] is False and r.json()["due_cents"] == 400
+    assert r.json()["paid_cents"] == due - 400 and r.json()["order_paid_cents"] == due - 400
+    r = await rider.get(f"{API}/rider/deliveries/{did}")
+    assert r.json()["amount_due_cents"] == 400
     receipt = next(m["receipt_id"] for m in found if m["code"].endswith(second[-3:]))
     r = await rider.post(f"{API}/rider/deliveries/{did}/payment", json={"receipt_id": receipt})
     assert r.status_code == 200 and r.json()["payment_confirmed"] is True and r.json()["due_cents"] == 0
@@ -334,6 +337,69 @@ async def test_job_board_claims_and_batching(actor, admin, db, settings_reset):
 
     # Shoppers, stores and applicants have no board.
     assert (await seller.get(f"{API}/rider/open-jobs")).status_code == 403
+
+
+async def test_door_check_is_per_parcel(actor, admin, db, settings_reset):
+    """One payment for a two-store order: the parcel at the door is covered
+    first, and the other parcel shows only what's left for it."""
+    seller_a, va = await shop_at(actor, admin, spot(12))
+    seller_b, vb = await shop_at(actor, admin, spot(12, 0.5))
+    rider = await hire_rider(actor, admin, **spot(12, 1))
+    buyer = actor("Ama Buyer")
+    r = await buyer.post(f"{API}/checkout", json={
+        "items": [{"variant_id": va, "quantity": 1}, {"variant_id": vb, "quantity": 1}],
+        "shipping_address": {**ADDRESS, **spot(12, 3)}, "payment_method": "cod"})
+    assert r.status_code == 201, r.text
+    order = r.json()
+    sos = await db.fetch("select id, store_id from store_orders where order_id = $1", uuid.UUID(order["order_id"]))
+    by_store = {str(x["store_id"]): x["id"] for x in sos}
+    so_a, so_b = by_store[str(seller_a.store_id)], by_store[str(seller_b.store_id)]
+
+    jobs = {}
+    for so in (so_a, so_b):
+        r = await rider.post(f"{API}/rider/open-jobs/{so}/claim")
+        assert r.status_code == 200, r.text
+        jobs[so] = r.json()
+        assert (await rider.patch(f"{API}/rider/deliveries/{r.json()['id']}", json={"action": "picked_up"})
+                ).status_code == 200
+    da, db_ = jobs[so_a], jobs[so_b]
+    due_a, due_b = da["amount_due_cents"], db_["amount_due_cents"]
+    assert due_a + due_b == order["total_cents"]
+
+    await rider.post(f"{API}/rider/deliveries/{da['id']}/arrived")
+    code = await till_message(admin, due_a + 100)
+    r = await rider.post(f"{API}/rider/deliveries/{da['id']}/payment", json={"code": code})
+    assert r.status_code == 200, r.text
+    a = r.json()
+    assert a["payment_confirmed"] is True and a["due_cents"] == 0 and a["paid_cents"] == due_a
+    assert a["order_paid_cents"] == due_a + 100 and a["order_due_cents"] == due_b - 100
+
+    await rider.post(f"{API}/rider/deliveries/{db_['id']}/arrived")
+    b = (await rider.get(f"{API}/rider/deliveries/{db_['id']}/payment")).json()
+    assert b["payment_confirmed"] is False and b["paid_cents"] == 100 and b["due_cents"] == due_b - 100
+
+
+async def test_money_changes_are_in_the_audit_log(actor, admin, db, settings_reset):
+    before = (await admin.get(f"{API}/admin/settings")).json()["mpesa_till"]
+    r = await admin.patch(f"{API}/admin/settings", json={"mpesa_till": "5550123"})
+    assert r.status_code == 200, r.text
+    rows = (await admin.get(f"{API}/admin/audit", params={"entity": "app_settings"})).json()["items"]
+    last = rows[0]
+    assert last["actor_id"] == str(admin.id) and last["action"] == "update"
+    assert last["after"] == {"mpesa_till": "5550123"} and last["before"] == {"mpesa_till": before}
+    # Saving the same value again isn't a change.
+    await admin.patch(f"{API}/admin/settings", json={"mpesa_till": "5550123"})
+    again = (await admin.get(f"{API}/admin/audit", params={"entity": "app_settings"})).json()["items"]
+    assert again[0]["id"] == last["id"]
+    await admin.patch(f"{API}/admin/settings", json={"mpesa_till": before})
+
+    # Nobody rewrites it afterwards, not even with database access.
+    with pytest.raises(asyncpg.PostgresError):
+        await db.execute("delete from audit_log where entity = 'app_settings'")
+
+    # Vendors can't read it.
+    seller = await open_store(actor, admin)
+    assert (await seller.get(f"{API}/admin/audit")).status_code == 403
 
 
 async def test_a_typed_address_without_a_pin(actor, admin, db, settings_reset):
@@ -512,6 +578,8 @@ async def test_settling_with_a_store(actor, admin, db, settings_reset):
 
     st = mine((await admin.get(f"{API}/admin/settlements")).json())
     assert st["owed_cents"] == 0 and st["paid_out_cents"] == owed
+    trail = (await admin.get(f"{API}/admin/audit", params={"entity": "payouts", "store_id": str(store_id)})).json()
+    assert trail["items"][0]["actor_id"] == str(admin.id) and trail["items"][0]["after"]["amount_cents"] == owed
     rows = (await seller.get(f"{API}/seller/sheets/payouts")).json()["rows"]
     assert rows[0]["amount_cents"] == owed and rows[0]["reference"] == "BANK-1"
     pays = (await seller.get(f"{API}/seller/sheets/payments")).json()["rows"]

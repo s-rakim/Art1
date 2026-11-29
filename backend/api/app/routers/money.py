@@ -359,6 +359,7 @@ async def settlements(_: AdminUser, conn: Conn, settings: Cfg):
 async def settle(store_id: uuid.UUID, body: SettleIn, user: AdminUser, conn: Conn, settings: Cfg):
     """Record that you've paid a store. Defaults to everything owed."""
     async with conn.transaction():
+        await bank.set_actor(conn, user.id)
         if not await conn.fetchval("select 1 from stores where id = $1 for update", store_id):
             raise not_found("store")
         r = await conn.fetchrow(_SETTLEMENTS, settings.currency, store_id)
@@ -831,7 +832,7 @@ async def audit(
     _: AdminUser,
     conn: Conn,
     pg: Annotated[Paging, Depends(paging)],
-    entity: Literal["sheet_entries", "payment_receipts"] | None = None,
+    entity: Literal["sheet_entries", "payment_receipts", "payouts", "app_settings"] | None = None,
     entity_id: uuid.UUID | None = None,
     store_id: uuid.UUID | None = None,
 ):
