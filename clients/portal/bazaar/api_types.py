@@ -863,6 +863,8 @@ class PaymentCheck(TypedDict):
     paid_cents: int
     payment_confirmed: bool
     currency: str
+    order_paid_cents: int
+    order_due_cents: int
     matches: NotRequired[list["PaymentMatch"]]
 
 
