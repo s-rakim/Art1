@@ -37,7 +37,7 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/api/requirements*.txt
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: backend/search/go.mod
           cache-dependency-path: backend/search/go.sum
