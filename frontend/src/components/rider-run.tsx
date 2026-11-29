@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/glass-dashboard";
 import { Door, Lock, Message, Phone, Search } from "@/components/icons";
 import { StatusTag } from "@/components/status-tag";
@@ -252,6 +252,16 @@ export function StopCard({ d, n, token, here, onShift, pay, onSaved, onDone }: {
   const [code, setCode] = useState("");
   const [failing, setFailing] = useState(false);
   const [note, setNote] = useState("");
+
+  // At the door, ask what's been paid towards this parcel straight away: another stop on the
+  // same order may already have collected part of it, and the run itself doesn't say how much.
+  const unpaid = d.status === "arrived" && !d.payment_confirmed;
+  useEffect(() => {
+    if (!unpaid) return;
+    let live = true;
+    api.riderPayment(token, d.id, "").then((c) => { if (live) setCheck(c); }, () => {});
+    return () => { live = false; };
+  }, [unpaid, token, d.id, d.amount_due_cents]);
 
   const due = check?.due_cents ?? d.amount_due_cents ?? 0;
   const paidCents = check?.paid_cents ?? 0;
