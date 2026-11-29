@@ -133,6 +133,10 @@ function Review({ stores }: { stores: Array<{ id: string; name: string }> }) {
   );
 }
 
+/** What each audited table is called on screen. */
+const ENTITY: Record<string, string> = { sheet_entries: "Sheet row", payment_receipts: "Payment", payouts: "Payout", app_settings: "Market settings" };
+const entityName = (e: string | null) => (e ? ENTITY[e] ?? e.replace(/_/g, " ") : "Other");
+
 function Audit({ stores }: { stores: Array<{ id: string; name: string }> }) {
   const [store, setStore] = useState("");
   const log = useApi((t) => api.adminAudit(t, { store_id: store || undefined }), [store]);
@@ -150,8 +154,8 @@ function Audit({ stores }: { stores: Array<{ id: string; name: string }> }) {
       <ActivityTable
         rows={log.data?.items ?? []}
         rowKey={(a) => a.id}
-        search={(a) => `${a.action} ${a.entity ?? ""} ${a.actor ?? ""} ${a.detail ?? ""}`}
-        filterBy={(a) => a.entity ?? "other"}
+        search={(a) => `${a.action} ${entityName(a.entity)} ${a.actor ?? ""} ${a.detail ?? ""}`}
+        filterBy={(a) => entityName(a.entity)}
         filterLabel="Kind"
         searchLabel="Search the log"
         empty={log.data ? "Nothing logged yet." : "Loading…"}
@@ -159,7 +163,7 @@ function Audit({ stores }: { stores: Array<{ id: string; name: string }> }) {
           { label: "When", cell: (a) => whenShort(a.at) },
           { label: "Who", cell: (a) => a.actor ?? "system" },
           { label: "What", cell: (a) => a.action.replace(/_/g, " ") },
-          { label: "On", cell: (a) => (a.entity ? `${a.entity.replace(/_/g, " ")}${a.entity_id ? ` ${a.entity_id.slice(0, 8)}` : ""}` : "–") },
+          { label: "On", cell: (a) => (a.entity ? `${entityName(a.entity)}${a.entity_id && a.entity !== "app_settings" ? ` ${a.entity_id.slice(0, 8)}` : ""}` : "–") },
           { label: "Stall", cell: (a) => stores.find((s) => s.id === a.store_id)?.name ?? "–" },
           { label: "Detail", cell: (a) => <span className="block max-w-[360px] truncate font-mono text-[12px]" title={a.detail ?? undefined}>{a.detail ?? ""}</span> },
         ]}

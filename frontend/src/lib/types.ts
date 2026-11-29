@@ -399,7 +399,16 @@ export type Waypoint = { kind: "rider" | "pickup" | "dropoff"; lat: number; lng:
 export type Run = { run_id: string | null; stops: Delivery[]; route: Waypoint[] };
 
 export type PaymentMatch = { receipt_id: string; code: string; payer_name: string | null; amount_cents: number; currency: string; received_at: string; used: boolean; enough: boolean };
-export type PaymentCheck = { due_cents: number; paid_cents: number; payment_confirmed: boolean; currency: string; matches: PaymentMatch[] };
+/** due_cents and paid_cents are this parcel's; order_* cover every shop on the order. */
+export type PaymentCheck = {
+  due_cents: number;
+  paid_cents: number;
+  payment_confirmed: boolean;
+  currency: string;
+  order_paid_cents: number | null;
+  order_due_cents: number | null;
+  matches: PaymentMatch[];
+};
 
 export type LiveRider = { id: string; name: string; vehicle: string; lat: number | null; lng: number | null; busy: boolean; heading?: number | null };
 
