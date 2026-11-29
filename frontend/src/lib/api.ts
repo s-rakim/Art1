@@ -605,6 +605,8 @@ function toPaymentCheck(raw: unknown): PaymentCheck {
     due_cents: num(o.due_cents) ?? 0,
     paid_cents: num(o.paid_cents) ?? 0,
     payment_confirmed: o.payment_confirmed === true,
+    order_paid_cents: num(o.order_paid_cents),
+    order_due_cents: num(o.order_due_cents),
     currency: text(o.currency, 8) ?? CURRENCY,
     matches: matches.slice(0, 10).flatMap((m) => {
       const r = (m ?? {}) as Record<string, unknown>;
@@ -760,12 +762,14 @@ function toAudit(raw: unknown): AuditEvent | null {
   };
 }
 
-/** "amount: 1200 → 1500; status: pending → confirmed", from an audit row's before and after. */
+/** "amount: 12.00 → 15.00; status: pending → confirmed", from an audit row's before and after. */
 function changes(before: Record<string, unknown>, after: Record<string, unknown>) {
-  const show = (v: unknown) => (v === null || v === undefined ? "–" : typeof v === "object" ? JSON.stringify(v) : String(v)).slice(0, 60);
+  const show = (v: unknown, k: string) =>
+    (v === null || v === undefined ? "–" : k.endsWith("_cents") && typeof v === "number" ? (v / 100).toFixed(2) : typeof v === "object" ? JSON.stringify(v) : String(v)).slice(0, 60);
+  const label = (k: string) => k.replace(/_cents$/, "").replace(/_/g, " ");
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => !/(_at|^id)$/.test(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
   if (!keys.length) return null;
-  return keys.slice(0, 12).map((k) => (k in before ? `${k.replace(/_/g, " ")}: ${show(before[k])} → ${show(after[k])}` : `${k.replace(/_/g, " ")}: ${show(after[k])}`)).join("; ").slice(0, 400);
+  return keys.slice(0, 12).map((k) => (k in before ? `${label(k)}: ${show(before[k], k)} → ${show(after[k], k)}` : `${label(k)}: ${show(after[k], k)}`)).join("; ").slice(0, 400);
 }
 
 /** A file the API builds, such as a whole sheet as CSV (every row, not only the page on screen). */

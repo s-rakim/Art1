@@ -61,10 +61,10 @@ export default function RiderActivity() {
 
   function exportJobs() {
     saveCsv(`deliveries-last-${days}-days.csv`, [
-      ["Finished", "Order", "Shop", "Outcome", "Earned", "Collected from customer", "Paid out to you"],
+      ["Finished", "Order", "Shop", "Outcome", "Earned", "Paid out to you"],
       ...jobs.map((d) => [
         finishedAt(d), d.order_number, d.store_name, OUTCOME[d.status]?.label ?? d.status,
-        ((d.earning_cents ?? 0) / 100).toFixed(2), ((d.amount_due_cents ?? 0) / 100).toFixed(2),
+        ((d.earning_cents ?? 0) / 100).toFixed(2),
         paidOut.has(d.id) ? (paidOut.get(d.id) ? "Yes" : "Not yet") : "",
       ]),
     ]);
