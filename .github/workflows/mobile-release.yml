@@ -1,0 +1,147 @@
+name: mobile release
+
+# Builds the Android app and puts the APK on the Releases page.
+#
+#   git tag mobile-v1.0.0 && git push origin mobile-v1.0.0
+#
+# or run it by hand from the Actions tab. The app's public settings come from
+# the repo's Actions variables (Settings > Secrets and variables > Actions >
+# Variables): EXPO_PUBLIC_API_URL, EXPO_PUBLIC_SUPABASE_URL,
+# EXPO_PUBLIC_SUPABASE_ANON_KEY, and optionally the map, routing and pin ones
+# from mobile/.env.example. Without EXPO_PUBLIC_API_URL the build still runs,
+# but the release is marked as a pre-release because the app has no server.
+#
+# Signing: add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD as Actions secrets to sign with
+# your own key. Without them the APK is signed with the stock debug key, which
+# installs fine but can't later be swapped for a build signed with your key
+# without uninstalling first.
+
+on:
+  push:
+    tags: ["mobile-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. mobile-v1.0.1 (made from the chosen branch if it doesn't exist)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_MAP_TILES: ${{ vars.EXPO_PUBLIC_MAP_TILES }}
+      EXPO_PUBLIC_MAP_ATTRIBUTION: ${{ vars.EXPO_PUBLIC_MAP_ATTRIBUTION }}
+      EXPO_PUBLIC_ROUTING_URL: ${{ vars.EXPO_PUBLIC_ROUTING_URL }}
+      EXPO_PUBLIC_API_PINS: ${{ vars.EXPO_PUBLIC_API_PINS }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Version
+        id: version
+        run: |
+          version=$(node -p "require('./app.json').expo.version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Each build gets a higher versionCode so phones accept it as an update.
+          node -e "
+            const fs = require('fs');
+            const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            app.expo.android.versionCode = Number(process.env.GITHUB_RUN_NUMBER);
+            fs.writeFileSync('app.json', JSON.stringify(app, null, 2));
+          "
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "-Pandroid.injected.signing.store.file=$RUNNER_TEMP/release.jks"
+              echo "-Pandroid.injected.signing.store.password=$KEYSTORE_PASSWORD"
+              echo "-Pandroid.injected.signing.key.alias=$KEY_ALIAS"
+              echo "-Pandroid.injected.signing.key.password=$KEY_PASSWORD"
+            } > "$RUNNER_TEMP/signing.args"
+            echo "Signing with the release key."
+          else
+            : > "$RUNNER_TEMP/signing.args"
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret, so the APK is signed with the debug key."
+          fi
+
+      - name: Build the APK
+        working-directory: mobile/android
+        run: |
+          echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" >> gradle.properties
+          ./gradlew assembleRelease --no-daemon \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+            $(cat "$RUNNER_TEMP/signing.args")
+
+      - name: Collect
+        id: out
+        run: |
+          apk="the-bazaar-${{ steps.version.outputs.version }}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/$apk"
+          (cd "$RUNNER_TEMP" && sha256sum "$apk" > "$apk.sha256")
+          echo "apk=$RUNNER_TEMP/$apk" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          APK: ${{ steps.out.outputs.apk }}
+        run: |
+          server="${EXPO_PUBLIC_API_URL:-no server set}"
+          prerelease=""
+          [ -n "$EXPO_PUBLIC_API_URL" ] || prerelease="--prerelease"
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          The Bazaar for Android, version $VERSION.
+
+          One app for shoppers, stores, riders and admins. Download \`$(basename "$APK")\` on the phone, open it and allow installs from your browser or file manager when Android asks.
+
+          Connected to: $server
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+          else
+            gh release create "$TAG" "$APK" "$APK.sha256" \
+              --target "$GITHUB_SHA" \
+              --title "The Bazaar for Android $VERSION" \
+              --notes-file "$RUNNER_TEMP/notes.md" $prerelease
+          fi

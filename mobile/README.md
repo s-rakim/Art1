@@ -52,6 +52,8 @@ npm run web              # browser preview, handy for checking screens
 
 ## Building for the stores
 
+For Android without the Play Store, the `mobile release` workflow builds an APK and puts it on the GitHub Releases page whenever a `mobile-v*` tag is pushed. The root README's "Installing the phone app" section covers installing it and the variables and signing key the build needs.
+
 Builds are made with EAS. Sign in once with `npx eas-cli login`, then:
 
 ```bash
