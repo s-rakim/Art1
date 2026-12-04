@@ -502,6 +502,7 @@ function toRider(r: S["AdminRider"] | S["RiderMe"]): Rider {
     applied_at: a.created_at ?? r.last_seen_at ?? "",
     review_note: r.review_note,
     licence_number: a.licence_number ?? null,
+    id_number: a.id_number ?? null,
     ride_status: rideStatus((r as unknown as Record<string, unknown>).ride_status),
     rules: toRules((r as unknown as Record<string, unknown>).rules),
     interview_at: r.interview_at ?? null,

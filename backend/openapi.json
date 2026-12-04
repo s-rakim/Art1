@@ -7858,6 +7858,17 @@
             ],
             "title": "Licence Number"
           },
+          "id_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Number"
+          },
           "status": {
             "type": "string",
             "title": "Status"
@@ -7991,6 +8002,7 @@
           "city",
           "vehicle",
           "licence_number",
+          "id_number",
           "status",
           "review_note",
           "is_online",
@@ -8052,6 +8064,17 @@
               }
             ],
             "title": "Licence Number"
+          },
+          "id_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Number"
           },
           "status": {
             "type": "string",
@@ -8197,6 +8220,7 @@
           "city",
           "vehicle",
           "licence_number",
+          "id_number",
           "status",
           "review_note",
           "is_online",
@@ -14628,6 +14652,13 @@
             "pattern": "^[0-9+() .-]+$",
             "title": "Phone"
           },
+          "id_number": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 4,
+            "pattern": "^[A-Za-z0-9 /-]+$",
+            "title": "Id Number"
+          },
           "city": {
             "type": "string",
             "maxLength": 120,
@@ -14664,6 +14695,7 @@
         "required": [
           "full_name",
           "phone",
+          "id_number",
           "city",
           "vehicle"
         ],
@@ -17278,6 +17310,20 @@
             "minLength": 1,
             "title": "Store Name"
           },
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "pattern": "^[0-9+() .-]+$",
+            "title": "Phone"
+          },
+          "id_number": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 4,
+            "pattern": "^[A-Za-z0-9 /-]+$",
+            "title": "Id Number"
+          },
           "slug": {
             "anyOf": [
               {
@@ -17352,6 +17398,8 @@
         "type": "object",
         "required": [
           "store_name",
+          "phone",
+          "id_number",
           "country",
           "support_email",
           "business"

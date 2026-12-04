@@ -62,6 +62,7 @@ export default function AdminStores() {
             {pending.map((s) => {
               const biz = (s.application?.business ?? {}) as Record<string, unknown>;
               const site = str(biz.website);
+              const contact = (s.application?.contact ?? {}) as Record<string, unknown>;
               return (
                 <li key={s.id} className="card flex flex-col">
                   <div className="flex items-center justify-between gap-3 border-b border-border p-4">
@@ -69,12 +70,13 @@ export default function AdminStores() {
                     <span className="tabular-nums text-[12px] text-maxcontrast">/s/{s.slug}</span>
                   </div>
                   <dl className="grid flex-1 grid-cols-[130px_1fr] gap-x-3 gap-y-1 p-4 text-[13px]">
-                    <dt className="text-maxcontrast">Owner</dt><dd className="break-all">{s.owner_email ?? "Unknown"}</dd>
+                    <dt className="text-maxcontrast">Email</dt><dd className="break-all">{str(contact.email) ?? s.owner_email ?? "Unknown"}</dd>
+                    <dt className="text-maxcontrast">Phone</dt><dd>{str(contact.phone) ?? str(biz.phone) ?? <span className="text-maxcontrast">Not given</span>}</dd>
+                    <dt className="text-maxcontrast">ID number</dt><dd className="tabular-nums">{str(contact.id_number) ?? <span className="text-maxcontrast">Not given</span>}</dd>
                     <dt className="text-maxcontrast">Business</dt><dd>{str(biz.legal_name) ?? "Not given"}</dd>
                     {str(biz.registration_number) && <><dt className="text-maxcontrast">Registration</dt><dd className="tabular-nums">{str(biz.registration_number)}</dd></>}
                     {str(biz.tax_id) && <><dt className="text-maxcontrast">Tax ID</dt><dd className="tabular-nums">{str(biz.tax_id)}</dd></>}
                     {site && <><dt className="text-maxcontrast">Website</dt><dd className="break-all">{/^https:\/\//.test(site) ? <a className="underline" href={site} target="_blank" rel="noopener noreferrer nofollow">{site}</a> : site}</dd></>}
-                    {str(biz.phone) && <><dt className="text-maxcontrast">Phone</dt><dd>{str(biz.phone)}</dd></>}
                     <dt className="text-maxcontrast">Ships from</dt><dd>{s.country ?? "Not given"}</dd>
                     <dt className="text-maxcontrast">Plan</dt><dd>{planName(s.plan_code)}</dd>
                     <dt className="text-maxcontrast">Applied</dt><dd>{shortDate(s.created_at)}</dd>

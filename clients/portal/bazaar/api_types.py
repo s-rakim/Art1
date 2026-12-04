@@ -95,6 +95,7 @@ class AdminRider(TypedDict):
     city: str
     vehicle: str
     licence_number: str | None
+    id_number: str | None
     status: str
     review_note: str | None
     is_online: bool
@@ -119,6 +120,7 @@ class AdminRiderDetail(TypedDict):
     city: str
     vehicle: str
     licence_number: str | None
+    id_number: str | None
     status: str
     review_note: str | None
     is_online: bool
@@ -1186,6 +1188,7 @@ class ReviewIn(TypedDict):
 class RiderApplicationIn(TypedDict):
     full_name: str
     phone: str
+    id_number: str
     city: str
     vehicle: Literal["bicycle", "motorbike", "car", "van", "on_foot"]
     licence_number: NotRequired[str | None]
@@ -1571,6 +1574,8 @@ class Store(TypedDict):
 
 class StoreApplicationIn(TypedDict):
     store_name: str
+    phone: str
+    id_number: str
     slug: NotRequired[str | None]
     tagline: NotRequired[str | None]
     description: NotRequired[str | None]

@@ -700,6 +700,7 @@ class AdminRider(s.BaseModel):
     city: str
     vehicle: str
     licence_number: str | None
+    id_number: str | None
     status: str
     review_note: str | None
     is_online: bool
@@ -723,7 +724,7 @@ class AdminRiderUpdate(s.Strict):
 
 
 RIDER_SELECT = """
-    select r.id, r.full_name, p.email, r.phone, r.city, r.vehicle, r.licence_number, r.status, r.review_note,
+    select r.id, r.full_name, p.email, r.phone, r.city, r.vehicle, r.licence_number, r.id_number, r.status, r.review_note,
            r.is_online, r.last_lat, r.last_lng, r.last_heading, r.last_seen_at, r.created_at, r.approved_at,
            r.interview_at, r.interview_place, r.commission_rate::float as commission_rate,
            (select count(*) from deliveries d where d.rider_id = r.id

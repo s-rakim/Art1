@@ -332,6 +332,8 @@ export type Rider = {
   eta_to_store_minutes?: number | null;
   review_note?: string | null;
   licence_number?: string | null;
+  /** Admin view: national ID or passport number from the hiring form. */
+  id_number?: string | null;
   /** Vendor view: why this rider is listed (carrying an order now, delivered lately, or just near). */
   relation?: "on_job" | "recent" | "nearby";
   ride_status?: RideStatus | null;

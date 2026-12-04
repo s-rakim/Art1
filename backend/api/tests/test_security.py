@@ -105,7 +105,7 @@ async def test_pending_store_cannot_publish(actor):
     s = actor()
     r = await s.post(
         f"{API}/seller/applications",
-        json={"store_name": "Not Yet", "country": "GH", "support_email": "a@example.com",
+        json={"store_name": "Not Yet", "country": "GH", "support_email": "a@example.com", "phone": "+233 20 555 0101", "id_number": "GHA-123456789",
               "business": {"legal_name": "X"}},
     )
     assert r.status_code == 201
@@ -125,7 +125,7 @@ async def test_pending_store_cannot_publish(actor):
 async def test_rider_applicant_cannot_ride(actor):
     r_ = actor()
     r = await r_.post(f"{API}/rider/applications",
-                      json={"full_name": "Yaw", "phone": "+233200000000", "city": "Accra", "vehicle": "bicycle"})
+                      json={"full_name": "Yaw", "phone": "+233200000000", "city": "Accra", "vehicle": "bicycle", "id_number": "A1234567"})
     assert r.status_code == 201
     r = await r_.post(f"{API}/rider/location", json={"lat": 5.6, "lng": -0.2})
     assert r.status_code == 403
@@ -369,7 +369,7 @@ async def test_sensitive_rate_limit(app, actor):
         codes = []
         for _ in range(5):
             r = await a.post(f"{API}/rider/applications",
-                             json={"full_name": "Spam", "phone": "+10000000", "city": "X", "vehicle": "car"})
+                             json={"full_name": "Spam", "phone": "+10000000", "city": "X", "vehicle": "car", "id_number": "A1234567"})
             codes.append(r.status_code)
         assert codes[-1] == 429
     finally:

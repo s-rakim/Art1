@@ -510,8 +510,17 @@ class BusinessInfo(Strict):
     phone: Annotated[str, StringConstraints(max_length=32, pattern=r"^[0-9+() .-]*$")] | None = None
 
 
+Phone = Annotated[str, StringConstraints(min_length=6, max_length=32, pattern=r"^[0-9+() .-]+$")]
+# National ID or passport number.
+IdNumber = Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=30, pattern=r"^[A-Za-z0-9 /-]+$")]
+
+
 class StoreApplicationIn(Strict):
     store_name: Name
+    # How the market team reaches the applicant for the interview, and their ID.
+    # The account's email goes with them.
+    phone: Phone
+    id_number: IdNumber
     slug: Slug | None = None
     tagline: ShortText | None = None
     description: Annotated[str, StringConstraints(max_length=4000), AfterValidator(_clean_text)] | None = None

@@ -96,6 +96,7 @@ async def apply(body: s.StoreApplicationIn, user: CurrentUser, conn: Conn):
         application = {
             "business": body.business.model_dump(),
             "message": body.message,
+            "contact": {"phone": body.phone, "id_number": body.id_number, "email": user.email},
         }
         rec = await conn.fetchrow(
             """insert into stores (owner_id, slug, name, tagline, description, country, support_email,

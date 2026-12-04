@@ -37,7 +37,9 @@ LIVE = ("assigned", "accepted", "picked_up")
 
 class RiderApplicationIn(s.Strict):
     full_name: s.Name
-    phone: Annotated[str, StringConstraints(min_length=6, max_length=32, pattern=r"^[0-9+() .-]+$")]
+    phone: s.Phone
+    # National ID or passport number. Only the admins see it.
+    id_number: s.IdNumber
     city: s.Name
     vehicle: Literal["bicycle", "motorbike", "car", "van", "on_foot"]
     licence_number: Annotated[str, StringConstraints(max_length=40, pattern=r"^[A-Za-z0-9 /-]*$")] | None = None
@@ -241,12 +243,12 @@ async def apply(body: RiderApplicationIn, user: AccountUser, conn: Conn, setting
         if existing and existing != "rejected":
             raise ApiError(409, "already_applied", "You have already applied.")
         await conn.execute(
-            """insert into riders (id, full_name, phone, city, vehicle, licence_number, status)
-               values ($1, $2, $3, $4, $5, $6, 'applicant')
+            """insert into riders (id, full_name, phone, city, vehicle, licence_number, id_number, status)
+               values ($1, $2, $3, $4, $5, $6, $7, 'applicant')
                on conflict (id) do update set full_name = excluded.full_name, phone = excluded.phone,
                    city = excluded.city, vehicle = excluded.vehicle, licence_number = excluded.licence_number,
-                   status = 'applicant', review_note = null""",
-            user.id, body.full_name, body.phone, body.city, body.vehicle, body.licence_number,
+                   id_number = excluded.id_number, status = 'applicant', review_note = null""",
+            user.id, body.full_name, body.phone, body.city, body.vehicle, body.licence_number, body.id_number,
         )
     return await _rider_me(conn, user.id, settings)
 

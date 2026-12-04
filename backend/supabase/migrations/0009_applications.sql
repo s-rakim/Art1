@@ -7,6 +7,10 @@
 -- when and where the interview is, and the agreed rate is what the money
 -- code uses from then on.
 --
+-- Applicants also give a phone number and an ID number with the form. A
+-- vendor's are kept in stores.application (contact), which only the admins
+-- and the owner can read; a rider's ID goes in riders.id_number.
+--
 -- commission_rate is null until an admin agrees one. Null means the default
 -- still applies: the store plan's rate for vendors, and the rider rate in
 -- Admin > Pricing for riders.
@@ -18,6 +22,9 @@ alter table stores
         check (commission_rate >= 0 and commission_rate < 1);
 
 alter table riders
+    -- National ID or passport number, asked for on the hiring form. Only the
+    -- admins see it. Older applications don't have one.
+    add column if not exists id_number       text check (char_length(id_number) <= 30),
     add column if not exists interview_at    timestamptz,
     add column if not exists interview_place text check (char_length(interview_place) <= 200),
     add column if not exists commission_rate numeric(5, 4)

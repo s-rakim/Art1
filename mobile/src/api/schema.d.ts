@@ -2363,6 +2363,8 @@ export interface components {
             vehicle: string;
             /** Licence Number */
             licence_number: string | null;
+            /** Id Number */
+            id_number: string | null;
             /** Status */
             status: string;
             /** Review Note */
@@ -2414,6 +2416,8 @@ export interface components {
             vehicle: string;
             /** Licence Number */
             licence_number: string | null;
+            /** Id Number */
+            id_number: string | null;
             /** Status */
             status: string;
             /** Review Note */
@@ -4568,6 +4572,8 @@ export interface components {
             full_name: string;
             /** Phone */
             phone: string;
+            /** Id Number */
+            id_number: string;
             /** City */
             city: string;
             /**
@@ -5351,6 +5357,10 @@ export interface components {
         StoreApplicationIn: {
             /** Store Name */
             store_name: string;
+            /** Phone */
+            phone: string;
+            /** Id Number */
+            id_number: string;
             /** Slug */
             slug?: string | null;
             /** Tagline */

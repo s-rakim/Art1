@@ -21,6 +21,7 @@
         <label class="label" for="vehicle">Vehicle</label>
         <select class="field" id="vehicle" name="vehicle">{% for v, l in vehicles %}<option value="{{ v }}"{% if values.vehicle == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
       </div>
+      {% include "bazaar/_field.html" with name="id_number" label="National ID or passport number" value=values.id_number required=1 error=errors.id_number %}
       {% include "bazaar/_field.html" with name="licence_number" label="Licence number (if you drive)" value=values.licence_number error=errors.licence_number %}
     {% endif %}
     <button class="btn btn-primary btn-lg btn-wide" type="submit">{% if as_rider %}Send application{% else %}Create account{% endif %}</button>

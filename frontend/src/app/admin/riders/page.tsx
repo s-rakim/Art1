@@ -118,6 +118,7 @@ export default function AdminRiders() {
                   <dt className="text-maxcontrast">City</dt><dd>{r.city}</dd>
                   <dt className="text-maxcontrast">Phone</dt><dd>{r.phone}</dd>
                   {r.email && <><dt className="text-maxcontrast">Email</dt><dd className="break-all">{r.email}</dd></>}
+                  <dt className="text-maxcontrast">ID number</dt><dd className="tabular-nums">{r.id_number ?? <span className="text-maxcontrast">Not given</span>}</dd>
                   {r.licence_number && <><dt className="text-maxcontrast">Licence</dt><dd className="tabular-nums">{r.licence_number}</dd></>}
                   <dt className="text-maxcontrast">Applied</dt><dd>{shortDate(r.applied_at)}</dd>
                   <TermsSummary terms={r} defaultRate={defaultRate} />

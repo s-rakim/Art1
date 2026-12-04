@@ -11,8 +11,9 @@
   </div>
   <div class="grid-2">
     {% include "bazaar/_field.html" with name="support_email" label="Email for buyers" type="email" value=values.support_email required=1 error=errors.support_email %}
-    {% include "bazaar/_field.html" with name="phone" label="Phone (optional)" type="tel" value=values.phone %}
+    {% include "bazaar/_field.html" with name="phone" label="Your phone number" type="tel" value=values.phone required=1 error=errors.phone %}
   </div>
+  {% include "bazaar/_field.html" with name="id_number" label="National ID or passport number" value=values.id_number required=1 error=errors.id_number %}
   {% if plans %}
   <fieldset class="stack-sm"><legend>Plan</legend>
     {% for p in plans %}<label class="choice"><input type="radio" name="plan_code" value="{{ p.code }}" {% if values.plan_code == p.code or not values.plan_code and forloop.first %}checked{% endif %}><span><strong>{{ p.name }}</strong>{% if p.description %}<br><span class="small muted">{{ p.description }}</span>{% endif %}<br><span class="small muted">Price on request from the market office.</span></span></label>{% endfor %}

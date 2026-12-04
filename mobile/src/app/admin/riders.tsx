@@ -54,7 +54,7 @@ function RiderCard({ r, onChange }: { r: Schemas['AdminRider']; onChange: () => 
         </Row>
       </Row>
       <T small muted>
-        {label(r.vehicle)} · {r.city} · {r.licence_number ? `licence ${r.licence_number} · ` : ''}applied {timeAgo(r.created_at)}
+        {label(r.vehicle)} · {r.city} · {r.id_number ? `ID ${r.id_number} · ` : ''}{r.licence_number ? `licence ${r.licence_number} · ` : ''}applied {timeAgo(r.created_at)}
       </T>
       {r.status === 'applicant' ? (
         <T small muted>

@@ -11,7 +11,7 @@ import { AlertCircle, CheckCircle, Info } from "./icons";
 type Vehicle = "on_foot" | "bicycle" | "motorbike" | "car" | "van";
 const vehicles: Array<[Vehicle, string]> = [["on_foot", "On foot"], ["bicycle", "Bicycle"], ["motorbike", "Motorbike"], ["car", "Car"], ["van", "Van"]];
 
-type Details = { full_name: string; phone: string; city: string; vehicle: Vehicle; licence_number: string };
+type Details = { full_name: string; phone: string; id_number: string; city: string; vehicle: Vehicle; licence_number: string };
 type Done = "sent" | "confirm" | "saved" | "pending" | "hired" | "rejected" | "paused";
 
 const DONE: Record<Done, { title: string; body: string; ok: boolean }> = {
@@ -40,7 +40,7 @@ function statusToDone(s: string | null | undefined): Done | null {
 export function RiderApplication() {
   const { ready, token } = useAuth();
   const signedIn = !!token;
-  const [f, setF] = useState<Details>({ full_name: "", phone: "", city: "", vehicle: "motorbike", licence_number: "" });
+  const [f, setF] = useState<Details>({ full_name: "", phone: "", id_number: "", city: "", vehicle: "motorbike", licence_number: "" });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [consent, setConsent] = useState(false);
@@ -75,6 +75,7 @@ export function RiderApplication() {
   const body = () => ({
     full_name: f.full_name.trim().slice(0, 120),
     phone: f.phone.trim().slice(0, 32),
+    id_number: f.id_number.trim().slice(0, 30),
     city: f.city.trim().slice(0, 120),
     vehicle: f.vehicle,
     licence_number: needsLicence ? f.licence_number.trim().slice(0, 40) || null : null,
@@ -186,6 +187,11 @@ export function RiderApplication() {
               <input required maxLength={120} autoComplete="address-level2" className="field mt-1" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} />
             </label>
           </div>
+          <label className="block">
+            <span className="label">National ID or passport number</span>
+            <input required minLength={4} maxLength={30} autoComplete="off" className="field mt-1 tabular-nums" value={f.id_number} onChange={(e) => setF({ ...f, id_number: e.target.value.toUpperCase().replace(/[^A-Z0-9 /-]/g, "") })} />
+            <span className="mt-1 block text-[13px] text-maxcontrast">Only the market team sees it. Bring the same ID to your interview.</span>
+          </label>
           <fieldset>
             <legend className="label mb-2">How you&apos;ll deliver</legend>
             <div className="flex flex-wrap gap-2 text-[14px]">

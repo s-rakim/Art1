@@ -71,11 +71,12 @@ async function ensureApplication(token: string, saved: unknown, known: string | 
   const body = {
     full_name: text(a.full_name, 120),
     phone: text(a.phone, 32),
+    id_number: text(a.id_number, 30),
     city: text(a.city, 120),
     vehicle: VEHICLES.find((v) => v === a.vehicle) ?? "bicycle",
     licence_number: text(a.licence_number, 40) || null,
   };
-  if (!body.full_name || !body.phone || !body.city) return null;
+  if (!body.full_name || !body.phone || !body.id_number || !body.city) return null;
   try {
     return (await api.applyRider(token, body)).status;
   } catch {

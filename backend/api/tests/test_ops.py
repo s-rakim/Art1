@@ -40,7 +40,7 @@ def rider_signup(client, name="Rita Rider") -> Actor:
     return a
 
 
-APPLICATION = {"full_name": "Rita Rossi", "phone": "+39 333 123 4567", "city": "Rome", "vehicle": "motorbike"}
+APPLICATION = {"full_name": "Rita Rossi", "phone": "+39 333 123 4567", "city": "Rome", "vehicle": "motorbike", "id_number": "A1234567"}
 
 
 # ---------------------------------------------------------------------------
@@ -58,7 +58,7 @@ async def test_rider_signup_is_locked_until_hired(client, admin):
         r = await rita.get(f"{API}{url}")
         assert r.status_code == 403 and r.json()["error"]["code"] == "rider_not_hired", url
     r = await rita.post(f"{API}/seller/applications", json={
-        "store_name": "Sneaky", "country": "IT", "support_email": "a@example.com", "plan_code": "starter"})
+        "store_name": "Sneaky", "country": "IT", "support_email": "a@example.com", "plan_code": "starter", "phone": "+233 20 555 0101", "id_number": "GHA-123456789"})
     assert r.status_code == 403
 
     r = await rita.get(f"{API}/rider/me")

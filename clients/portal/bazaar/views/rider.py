@@ -296,6 +296,7 @@ def pending(request: HttpRequest) -> HttpResponse:
             api.post("/rider/applications", {
                 "full_name": text(request.POST, "full_name", required=True, max_len=120, label="Your name"),
                 "phone": text(request.POST, "phone", required=True, max_len=40, label="Phone"),
+                "id_number": text(request.POST, "id_number", required=True, max_len=30, label="ID number"),
                 "city": text(request.POST, "city", required=True, max_len=80, label="City"),
                 "vehicle": request.POST.get("vehicle") if request.POST.get("vehicle") in dict(VEHICLES) else "motorbike",
                 "licence_number": text(request.POST, "licence_number", max_len=60),
