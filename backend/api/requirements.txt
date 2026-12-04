@@ -1,5 +1,7 @@
 # Exact pins. Bump deliberately, run the tests, then commit.
 fastapi==0.165.0
+# FastAPI 0.165 calls get_logger the pre-1.46 way; 1.46 breaks every request.
+opentelemetry-api==1.45.2
 starlette==1.10.0
 uvicorn[standard]==0.54.0
 asyncpg==0.32.0
