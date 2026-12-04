@@ -23,8 +23,13 @@ export function useOpenJobs(enabled: boolean) {
   return useQuery({ queryKey: riderKeys.jobs, enabled, refetchInterval: 30_000, queryFn: rider.openJobs });
 }
 
-export function useRun(enabled: boolean) {
-  return useQuery({ queryKey: riderKeys.run, enabled, refetchInterval: 30_000, queryFn: rider.run });
+/**
+ * The run, routed from `from` when it holds a position. It's a ref so the
+ * route can follow the rider without a new query key on every GPS fix; the
+ * 30 second refetch keeps the ETAs counting down.
+ */
+export function useRun(enabled: boolean, from?: { current: { lat: number; lng: number } | null }) {
+  return useQuery({ queryKey: riderKeys.run, enabled, refetchInterval: 30_000, queryFn: () => rider.run(from?.current ?? null) });
 }
 
 /** Today's finished drops, shown as green pins. */

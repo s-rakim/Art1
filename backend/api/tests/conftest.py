@@ -39,6 +39,7 @@ os.environ.update(
         "MAX_BODY_BYTES": "200000",
         "IMAGE_URL_HOSTS": "images.example.com",
         "AUTO_DISPATCH": "false",
+        "ROUTING_URL": "off",
     }
 )
 

@@ -7,16 +7,19 @@ import { fitsWith, JobCard, StopCard, why } from "@/components/rider-run";
 import { useSite } from "@/components/site-context";
 import { Badge, GlassStage, Metric, Panel } from "@/components/ui/glass-dashboard";
 import { api, ApiError } from "@/lib/api";
-import { ROUTING_URL } from "@/lib/config";
 import { money, pct } from "@/lib/format";
-import { roadPath } from "@/lib/geo";
+import { ahead, distanceLabel, durationLabel, OFF_ROUTE_M, onPath } from "@/lib/geo";
 import { useBrowserFact } from "@/lib/hooks";
 import { useLiveReload } from "@/lib/live";
-import type { LatLng, OpenJob, RideStatus } from "@/lib/types";
+import type { LatLng, OpenJob, RideStatus, Run } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 // The API asks for a position every 10 to 15 seconds while on shift.
 const SEND_EVERY_MS = 12000;
+// After leaving the line, wait this long before asking for another, so one wrong turn is one reroute.
+const REROUTE_GAP_MS = 20000;
+// On a run, the route is worked out again this often from where the rider is, so ETAs count down.
+const REFRESH_RUN_MS = 60000;
 const ON_RUN = new Set(["accepted", "picked_up", "arrived"]);
 const count = (v: number) => String(Math.round(v));
 const today = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
@@ -24,18 +27,29 @@ const today = (iso: string) => new Date(iso).toDateString() === new Date().toDat
 const STATUS: Record<RideStatus, { label: string; badge: "good" | "wait" | "plain"; line: string }> = {
   offline: { label: "Off shift", badge: "plain", line: "Start your shift to see jobs near you and share your location." },
   idle: { label: "Free", badge: "good", line: "Pick a yellow pin or a job below to see where it goes, then accept it." },
-  delivering: { label: "Delivering", badge: "wait", line: "Your stops are in red, in the order the customers ordered. Jobs that fit your run stay open." },
+  delivering: { label: "Delivering", badge: "wait", line: "Your stops are in red, in the quickest order by road. Follow the blue line; it redraws if you take another way." },
 };
 
 // Oldest order first, so customers who waited longest are served first; offers to this rider lead.
 const byQueue = (a: OpenJob, b: OpenJob) =>
   Number(b.offered) - Number(a.offered) || Number(b.batchable) - Number(a.batchable) || a.placed_at.localeCompare(b.placed_at);
 
+function runSummary(run: Run | null) {
+  const tail = "Address and phone show once you accept.";
+  if (!run || run.distance_m == null) return `In the quickest order we can work out. ${tail}`;
+  const total = `${distanceLabel(run.distance_m)}${run.duration_s != null ? `, about ${durationLabel(run.duration_s)} with stops` : ""}`;
+  return run.routed
+    ? `Quickest order by road: ${total}. ${tail}`
+    : `Road directions are unavailable right now, so this is a straight-line estimate: ${total}. ${tail}`;
+}
+
 export default function RiderHome() {
   const site = useSite();
   const me = useApi((t) => api.riderMe(t));
   const board = useApi((t) => api.riderOpenJobs(t));
-  const run = useApi((t) => api.riderRun(t));
+  // The run is routed from the phone's latest fix rather than the last one the API saw.
+  const origin = useRef<LatLng | null>(null);
+  const run = useApi((t) => api.riderRun(t, origin.current));
   const history = useApi((t) => api.riderDeliveries(t, "history"));
   const token = me.token;
 
@@ -51,6 +65,11 @@ export default function RiderHome() {
 
   const { reload: reloadBoard, setData: setBoard } = board;
   const { reload: reloadRun } = run;
+  const line = useRef<LatLng[]>([]);
+  const lastReroute = useRef(0);
+  useEffect(() => {
+    line.current = run.data?.routed ? run.data.path : [];
+  }, [run.data]);
   const refresh = useCallback(() => {
     reloadBoard();
     reloadRun();
@@ -86,6 +105,13 @@ export default function RiderHome() {
         setPos(next);
         setGeoError(null);
         const now = Date.now();
+        origin.current = { lat: next.lat, lng: next.lng };
+        // Off the road line by more than GPS wobble: work out a new way from here.
+        const off = Math.max(OFF_ROUTE_M, Math.min(next.accuracy, 150));
+        if (line.current.length >= 2 && now - lastReroute.current > REROUTE_GAP_MS && onPath(next, line.current).metres > off) {
+          lastReroute.current = now;
+          reloadRun();
+        }
         if (now - lastSent.current >= SEND_EVERY_MS) {
           lastSent.current = now;
           const heading = p.coords.heading !== null && Number.isFinite(p.coords.heading) ? p.coords.heading : null;
@@ -97,7 +123,7 @@ export default function RiderHome() {
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
     );
     return () => navigator.geolocation.clearWatch(id);
-  }, [onShift, canLocate, token]);
+  }, [onShift, canLocate, token, reloadRun]);
 
   const stops = useMemo(() => (run.data?.stops ?? []).filter((d) => ON_RUN.has(d.status)), [run.data]);
   const jobs = useMemo(() => {
@@ -115,29 +141,49 @@ export default function RiderHome() {
     [pos, lastKnown],
   );
 
-  // The run's route from the API: shops still to collect, then drop-offs oldest order first.
-  // The rider's end of it follows the live GPS fix instead of the last position the API saw.
-  const legs = useMemo(() => {
-    const route = run.data?.route ?? [];
-    const stopsOnly = route.filter((w) => w.kind !== "rider").map(({ lat, lng }) => ({ lat, lng }));
-    const start = here ?? route.find((w) => w.kind === "rider") ?? null;
+  // While on a run, ask for the route again now and then so the ETAs follow the rider.
+  const onRun = stops.length > 0;
+  useEffect(() => {
+    if (!onRun) return;
+    const t = setInterval(() => document.visibilityState === "visible" && reloadRun(), REFRESH_RUN_MS);
+    return () => clearInterval(t);
+  }, [onRun, reloadRun]);
+
+  // The line to follow: along the roads when the API's router answered, else straight legs
+  // through the stops in the same order. Either way it starts where the rider is now.
+  const path = useMemo(() => {
+    const data = run.data;
+    if (!data) return [];
+    if (data.path.length >= 2) return here ? ahead(here, data.path) : data.path;
+    const stopsOnly = data.route.filter((w) => w.kind !== "rider").map(({ lat, lng }) => ({ lat, lng }));
+    const start = here ?? data.route.find((w) => w.kind === "rider") ?? null;
     return stopsOnly.length && start ? [{ lat: start.lat, lng: start.lng }, ...stopsOnly] : stopsOnly;
   }, [run.data, here]);
 
-  // With a routing server, follow the roads. The rider's end is rounded to about a kilometre so
-  // the route is fetched again only after real movement, not on every GPS tick.
-  const roadKey = legs.length >= 2 ? legs.map((p, i) => `${p.lat.toFixed(i ? 4 : 2)},${p.lng.toFixed(i ? 4 : 2)}`).join(";") : "";
-  const [road, setRoad] = useState<{ key: string; path: LatLng[] } | null>(null);
-  useEffect(() => {
-    if (!roadKey || !ROUTING_URL) return;
-    const points = roadKey.split(";").map((s) => {
-      const [lat, lng] = s.split(",").map(Number);
-      return { lat, lng };
-    });
-    const stop = new AbortController();
-    roadPath(points, stop.signal).then((path) => path && setRoad({ key: roadKey, path }));
-    return () => stop.abort();
-  }, [roadKey]);
+  // "Shop in 4 min · door in 15 min" for each stop, from the route's ETAs.
+  const roadNotes = useMemo(() => {
+    const notes = new Map<string, string>();
+    const route = run.data?.route ?? [];
+    let metres = 0;
+    const at = new Map<string, { shop?: number | null; door?: number | null; m?: number }>();
+    for (const w of route) {
+      metres += w.leg_distance_m ?? 0;
+      for (const id of w.delivery_ids) {
+        const e = at.get(id) ?? {};
+        if (w.kind === "pickup") e.shop = w.eta_s;
+        else if (w.kind === "dropoff") Object.assign(e, { door: w.eta_s, m: metres });
+        at.set(id, e);
+      }
+    }
+    for (const [id, e] of at) {
+      const bits: string[] = [];
+      if (e.shop != null) bits.push(`Shop in about ${durationLabel(e.shop)}`);
+      if (e.door != null) bits.push(`${bits.length ? "door" : "Door"} in about ${durationLabel(e.door)}`);
+      if (e.m) bits.push(distanceLabel(e.m));
+      if (bits.length) notes.set(id, bits.join(" · "));
+    }
+    return notes;
+  }, [run.data]);
 
   const { pins, lines } = useMemo(() => {
     const pins: MapPin[] = [];
@@ -162,10 +208,9 @@ export default function RiderHome() {
     }
     if (here) pins.push({ id: "me", kind: "rider", label: "You", lat: here.lat, lng: here.lng, heading: null });
 
-    const path = road && road.key === roadKey ? [...(here ? [here] : []), ...road.path] : legs;
     const lines: MapLine[] = path.length >= 2 ? [{ id: "run", from: path[0], to: path[path.length - 1], path }] : [];
     return { pins, lines };
-  }, [done, jobs, pick, rules, stops, here, road, roadKey, legs]);
+  }, [done, jobs, pick, rules, stops, here, path]);
 
   function onPin(id: string) {
     const [kind, key] = [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)];
@@ -305,7 +350,7 @@ export default function RiderHome() {
           title={stops.length ? "Your run" : "Open jobs"}
           subtitle={
             stops.length
-              ? "In the order the customers ordered. Address and phone show once you accept."
+              ? runSummary(run.data)
               : rules
                 ? `Within ${rules.pool_radius_km} km of you. Exact address and phone show once you accept.`
                 : "Exact address and phone show once you accept."
@@ -314,7 +359,7 @@ export default function RiderHome() {
           {stops.length > 0 ? (
             <ol aria-label="Stops on your run">
               {stops.map((d, i) => (
-                <StopCard key={d.id} d={d} n={i + 1} token={token} here={here} onShift={onShift} pay={site.payment} onSaved={refresh} onDone={finished} />
+                <StopCard key={d.id} d={d} n={i + 1} road={roadNotes.get(d.id)} token={token} here={here} onShift={onShift} pay={site.payment} onSaved={refresh} onDone={finished} />
               ))}
             </ol>
           ) : (

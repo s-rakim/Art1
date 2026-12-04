@@ -10,7 +10,7 @@ import type {
   AdminOrder, AdminStats, AdminStore, AvailableRider, BookedPlacement, Category, Delivery, DeliveryTrack, Income,
   InventoryRow, LiveRider, MapPoint, OpenJob, OpenJobs, Order, OrderLine, OrderSummary, Paged, PaymentCheck, PlacementBooking,
   PlacementSlot, Plan, Product, ProductCard, Review, RideStatus, Rider, RiderRules, Run, SellerOrder, SellerProductRow,
-  PayInfo, PaySettings, RiderSettings, SellerProfile, SellerStats, Settings, SiteInfo, Store, Tracking, Waypoint,
+  PayInfo, PaySettings, RiderSettings, SellerProfile, SellerStats, Settings, SiteInfo, Store, Tracking, Waypoint, LatLng,
   AuditEvent, EntryInput, ImportedPayment, PaymentImport, PaymentReceipt, ReceiptStatus, Settlement, Sheet, SheetCell, SheetColumn, SheetEntry, SheetName,
 } from "./types";
 
@@ -595,7 +595,33 @@ function toWaypoint(raw: unknown): Waypoint | null {
   if (lat === null || lng === null || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   const kind = o.kind === "rider" || o.kind === "pickup" || o.kind === "dropoff" ? o.kind : null;
   if (!kind) return null;
-  return { kind, lat, lng, label: text(o.label, 200), delivery_ids: Array.isArray(o.delivery_ids) ? o.delivery_ids.filter((x): x is string => typeof x === "string").slice(0, 20) : [] };
+  const secs = (v: unknown) => {
+    const n = num(v);
+    return n !== null && n >= 0 ? n : null;
+  };
+  return {
+    kind, lat, lng, label: text(o.label, 200),
+    delivery_ids: Array.isArray(o.delivery_ids) ? o.delivery_ids.filter((x): x is string => typeof x === "string").slice(0, 20) : [],
+    leg_distance_m: secs(o.leg_distance_m),
+    leg_duration_s: secs(o.leg_duration_s),
+    eta_s: secs(o.eta_s),
+  };
+}
+
+const NO_RUN: Run = { run_id: null, stops: [], route: [], path: [], routed: false, distance_m: null, duration_s: null };
+
+/** The road line from the API, checked point by point and capped, so a bad answer can't hang the map. */
+function toPath(raw: unknown): LatLng[] {
+  if (!Array.isArray(raw)) return [];
+  const out: LatLng[] = [];
+  for (const p of raw.slice(0, 5000)) {
+    const o = (p ?? {}) as Record<string, unknown>;
+    const lat = num(o.lat);
+    const lng = num(o.lng);
+    if (lat === null || lng === null || Math.abs(lat) > 90 || Math.abs(lng) > 180) return [];
+    out.push({ lat, lng });
+  }
+  return out.length >= 2 ? out : [];
 }
 
 function toPaymentCheck(raw: unknown): PaymentCheck {
@@ -1198,17 +1224,27 @@ export const api = {
     request<S["RiderDelivery"]>(`/rider/open-jobs/${enc(id)}/claim`, { token, method: "POST", body: {} }).then(toRiderDelivery),
   riderSkip: (token: string | null, id: string) =>
     request<unknown>(`/rider/open-jobs/${enc(id)}/skip`, { token, method: "POST", body: {} }),
-  riderRun: async (token: string | null): Promise<Run> => {
-    if (!AUTH_ENABLED) return { run_id: null, stops: [], route: [] };
+  /** The run, routed by road from `from` (the phone's own fix) when given, else from the last position sent. */
+  riderRun: async (token: string | null, from?: LatLng | null): Promise<Run> => {
+    if (!AUTH_ENABLED) return NO_RUN;
+    const at = from && Number.isFinite(from.lat) && Number.isFinite(from.lng) ? qs({ lat: from.lat.toFixed(5), lng: from.lng.toFixed(5) }) : "";
     try {
-      const raw = await request<Record<string, unknown>>(`/rider/run`, { token, authed: true });
+      const raw = await request<Record<string, unknown>>(`/rider/run${at}`, { token, authed: true });
+      const n = (v: unknown) => {
+        const x = num(v);
+        return x !== null && x >= 0 ? x : null;
+      };
       return {
         run_id: text(raw.run_id, 64),
         stops: Array.isArray(raw.stops) ? (raw.stops as S["RiderDelivery"][]).map(toRiderDelivery) : [],
         route: Array.isArray(raw.route) ? raw.route.map(toWaypoint).filter((w): w is Waypoint => w !== null) : [],
+        path: toPath(raw.path),
+        routed: raw.routed === true,
+        distance_m: n(raw.distance_m),
+        duration_s: n(raw.duration_s),
       };
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404) return { run_id: null, stops: [], route: [] };
+      if (e instanceof ApiError && e.status === 404) return NO_RUN;
       throw e;
     }
   },

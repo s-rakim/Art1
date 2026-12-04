@@ -6,7 +6,8 @@
 //
 // Kinds: rider, store, home, plus open (yellow: a job up for grabs), taken
 // (red: on your run) and done (green: delivered). route is a list of
-// [lat, lng] drawn as the line to follow, in order.
+// [lat, lng] drawn as the line to follow, in order: along the roads when the
+// API's router answered. summary is an optional line of text for the status.
 (function () {
   "use strict";
   if (!window.L) return;
@@ -78,6 +79,7 @@
         var bits = [];
         if (data.status) bits.push(String(data.status).replace(/_/g, " "));
         if (data.eta_minutes != null) bits.push("about " + data.eta_minutes + " min away");
+        if (data.summary) bits.push(String(data.summary).replace(/\.$/, ""));
         if (data.count != null) bits.push(data.count + " active deliver" + (data.count === 1 ? "y" : "ies"));
         bits.push("updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
         status.textContent = bits.join(" · ");

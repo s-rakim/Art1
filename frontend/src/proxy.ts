@@ -33,9 +33,8 @@ function buildCsp(nonce: string) {
   const styleOrigins = [MAP_STYLE, MAP_STYLE_DARK].map(origin).filter(Boolean).join(" ");
   const api = origin(apiUrl);
   // The API's tracking websocket lives on the same host, over ws:// or wss://.
-  const router = origin(process.env.NEXT_PUBLIC_ROUTING_URL || "");
   const imageHost = process.env.NEXT_PUBLIC_IMAGE_HOST ? `https://${process.env.NEXT_PUBLIC_IMAGE_HOST}` : "";
-  const connect = sources("'self'", api, api && api.replace(/^http/, "ws"), sb, sb && sb.replace(/^http/, "ws"), tileOrigin, styleOrigins, router);
+  const connect = sources("'self'", api, api && api.replace(/^http/, "ws"), sb, sb && sb.replace(/^http/, "ws"), tileOrigin, styleOrigins);
   const img = sources("'self'", "data:", "blob:", sb, tileOrigin, styleOrigins, imageHost);
   // Product videos come from the same storage host as photos; blob: is the editor's local preview.
   const media = sources("'self'", "blob:", sb, imageHost);

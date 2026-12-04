@@ -395,8 +395,28 @@ export type OpenJob = {
 
 export type OpenJobs = { items: OpenJob[]; ride_status: RideStatus | null; rules: RiderRules | null };
 
-export type Waypoint = { kind: "rider" | "pickup" | "dropoff"; lat: number; lng: number; label: string | null; delivery_ids: string[] };
-export type Run = { run_id: string | null; stops: Delivery[]; route: Waypoint[] };
+export type Waypoint = {
+  kind: "rider" | "pickup" | "dropoff";
+  lat: number;
+  lng: number;
+  label: string | null;
+  delivery_ids: string[];
+  /** By road from the point before, when the API's router answered. */
+  leg_distance_m: number | null;
+  leg_duration_s: number | null;
+  /** Seconds from now, with a few minutes at each stop before it. */
+  eta_s: number | null;
+};
+/** The run in the order to ride it, and the line to follow (along roads when routed). */
+export type Run = {
+  run_id: string | null;
+  stops: Delivery[];
+  route: Waypoint[];
+  path: LatLng[];
+  routed: boolean;
+  distance_m: number | null;
+  duration_s: number | null;
+};
 
 export type PaymentMatch = { receipt_id: string; code: string; payer_name: string | null; amount_cents: number; currency: string; received_at: string; used: boolean; enough: boolean };
 export type PaymentCheck = { due_cents: number; paid_cents: number; payment_confirmed: boolean; currency: string; matches: PaymentMatch[] };

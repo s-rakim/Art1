@@ -31,8 +31,6 @@ export const config = {
   /** Raster tile template. OSM's own servers are fine for testing, not for a busy fleet. */
   mapTiles: process.env.EXPO_PUBLIC_MAP_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   mapAttribution: process.env.EXPO_PUBLIC_MAP_ATTRIBUTION || '© OpenStreetMap contributors',
-  /** Optional OSRM-compatible router for road-following lines. Without it the map draws straight legs. */
-  routingUrl: (process.env.EXPO_PUBLIC_ROUTING_URL || '').replace(/\/+$/, ''),
   /**
    * Comma separated base64 SHA-256 SPKI hashes for the API host. Two at least
    * (current key and a backup), or pinning stays off. See README.

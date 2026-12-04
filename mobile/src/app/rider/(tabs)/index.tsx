@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, Switch, View } from 'react-native';
 
 import { api, ApiError, unwrap } from '@/api/client';
@@ -10,7 +10,7 @@ import { blockedText, useDoneToday, useOpenJobs, useRiderMe, useRiderRefresh, us
 import { useMyPosition } from '@/features/rider/useMyPosition';
 import { useAuth } from '@/lib/auth';
 import { greeting, km, label, money, timeAgo } from '@/lib/format';
-import { directionsUrl, routeLine } from '@/lib/geo';
+import { directionsUrl, distanceLabel, durationLabel, lineAhead, OFF_ROUTE_M, onPath } from '@/lib/geo';
 import { useLive } from '@/lib/live';
 import { askLocation, postLocation, startSharing, stopSharing } from '@/lib/location-task';
 import { RouteMap } from '@/map/RouteMap';
@@ -25,12 +25,13 @@ export default function RiderRun() {
   const meQ = useRiderMe();
   const online = !!meQ.data?.is_online;
   const jobsQ = useOpenJobs(online);
-  const runQ = useRun(online);
+  const origin = useRef<{ lat: number; lng: number } | null>(null);
+  const runQ = useRun(online, origin);
   const doneQ = useDoneToday(true);
   const refresh = useRiderRefresh();
   const position = useMyPosition(online);
   const [selected, setSelected] = useState<string | null>(null);
-  const [line, setLine] = useState<[number, number][]>([]);
+  const lastReroute = useRef(0);
   const [shiftError, setShiftError] = useState<string | null>(null);
 
   // New jobs, offers and status changes arrive over the socket; refetch when they do.
@@ -44,23 +45,46 @@ export default function RiderRun() {
   const delivering = stops.length > 0;
   const rideStatus = jobsQ.data?.ride_status ?? meQ.data?.ride_status ?? (online ? (delivering ? 'delivering' : 'idle') : 'offline');
 
-  // The navigation line: from the rider, through uncollected shops, then drop-offs oldest order first.
-  const routeKey = JSON.stringify(run?.route?.map((w) => [w.lat, w.lng]) ?? []);
+  // The line to follow comes from the API: along the roads when its router answered, straight
+  // legs when not. It's trimmed to start where the rider is now.
+  const line = useMemo(() => lineAhead(run?.path ?? [], position), [run?.path, position]);
+
+  // Route from the latest fix, and ask for a new route as soon as the rider leaves the line.
+  const { refetch } = runQ;
   useEffect(() => {
-    const pts = (run?.route ?? []).filter((w) => w.kind !== 'rider');
-    const from = position ?? run?.route?.find((w) => w.kind === 'rider') ?? null;
-    const all = from ? [from, ...pts] : pts;
-    let live = true;
-    // With fewer than two points this resolves to no line at all.
+    if (!position) return;
+    origin.current = { lat: position.lat, lng: position.lng };
+    const path = run?.routed ? run.path : [];
+    const now = Date.now();
+    if (path.length >= 2 && now - lastReroute.current > 20_000 && onPath(position, path).metres > OFF_ROUTE_M) {
+      lastReroute.current = now;
+      refetch();
+    }
+  }, [position, run, refetch]);
 
-
-    routeLine(all).then((l) => live && setLine(l.length > 1 ? l : []));
-    return () => {
-      live = false;
-    };
-    // Re-route when the stops change, or every ~200 m of movement, not on every GPS tick.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeKey, position && Math.round(position.lat * 500), position && Math.round(position.lng * 500)]);
+  // "Shop in 4 min · door in 15 min · 3.2 km" for each stop.
+  const roadNotes = useMemo(() => {
+    const at = new Map<string, { shop?: number | null; door?: number | null; m?: number }>();
+    let metres = 0;
+    for (const w of run?.route ?? []) {
+      metres += w.leg_distance_m ?? 0;
+      for (const id of w.delivery_ids) {
+        const e = at.get(id) ?? {};
+        if (w.kind === 'pickup') e.shop = w.eta_s;
+        else if (w.kind === 'dropoff') Object.assign(e, { door: w.eta_s, m: metres });
+        at.set(id, e);
+      }
+    }
+    const notes = new Map<string, string>();
+    for (const [id, e] of at) {
+      const bits: string[] = [];
+      if (e.shop != null) bits.push(`Shop in about ${durationLabel(e.shop)}`);
+      if (e.door != null) bits.push(`${bits.length ? 'door' : 'Door'} in about ${durationLabel(e.door)}`);
+      if (e.m) bits.push(distanceLabel(e.m));
+      if (bits.length) notes.set(id, bits.join(' · '));
+    }
+    return notes;
+  }, [run]);
 
   const pins: MapPin[] = useMemo(() => {
     const out: MapPin[] = [];
@@ -177,8 +201,14 @@ export default function RiderRun() {
           {delivering ? (
             <>
               <H2>Your run</H2>
+              {run?.distance_m != null ? (
+                <T small muted>
+                  {run.routed ? 'Quickest order by road' : 'Road directions are down, so this is a straight-line estimate'}: {distanceLabel(run.distance_m)}
+                  {run.duration_s != null ? `, about ${durationLabel(run.duration_s)} with stops` : ''}.
+                </T>
+              ) : null}
               {stops.map((d, i) => (
-                <StopCard key={d.id} d={d} n={i + 1} />
+                <StopCard key={d.id} d={d} n={i + 1} road={roadNotes.get(d.id)} />
               ))}
             </>
           ) : null}
@@ -288,7 +318,7 @@ function JobCard({ j, selected, onSelect, onTake, onSkip, busy }: { j: OpenJob; 
   );
 }
 
-function StopCard({ d, n }: { d: RiderDelivery; n: number }) {
+function StopCard({ d, n, road }: { d: RiderDelivery; n: number; road?: string }) {
   const address = d.dropoff_address as Record<string, string | null> | null;
   const street = [address?.line1, address?.line2, address?.city].filter(Boolean).join(', ');
   return (
@@ -307,6 +337,11 @@ function StopCard({ d, n }: { d: RiderDelivery; n: number }) {
       <T small muted>
         {d.status === 'accepted' ? `Collect at ${d.store.name}` : street || 'Drop-off'}
       </T>
+      {road && d.status !== 'arrived' ? (
+        <T small muted>
+          {road}
+        </T>
+      ) : null}
       {d.customer_note ? <Notice icon="note-text-outline" text={d.customer_note} /> : null}
       <Row style={{ justifyContent: 'space-between' }}>
         <T small>{d.payment_confirmed || d.amount_due_cents <= 0 ? 'Paid' : `To pay: ${money(d.amount_due_cents, d.currency)}`}</T>

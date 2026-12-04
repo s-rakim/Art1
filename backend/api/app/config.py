@@ -5,6 +5,9 @@ from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
+PUBLIC_OSRM = "https://router.project-osrm.org"
+
+
 class Settings(BaseSettings):
     """Everything comes from the environment. See .env.example at the repo root."""
 
@@ -45,6 +48,17 @@ class Settings(BaseSettings):
     admin_require_mfa: bool = False
 
     search_url: str = "http://search:8080"
+
+    # Road routing for riders: any OSRM server. Unset or empty uses the public
+    # demo, which works out of the box but is meant for light use only; for a
+    # real fleet run your own (compose profile "routing", see docs/ROUTING.md)
+    # and point this at http://osrm:5000. "off" turns routing off: straight
+    # lines times a road factor, joined up with straight legs on the map.
+    routing_url: str = PUBLIC_OSRM
+    routing_profile: str = "driving"
+    routing_timeout_seconds: float = 4.0
+    # Time allowed at each stop (parking, handover, payment) when adding up ETAs.
+    routing_stop_seconds: int = 180
     redis_url: str = ""
 
     # Rate limits, requests per minute. Per client IP for everything, and a
@@ -100,6 +114,18 @@ class Settings(BaseSettings):
 
                 return json.loads(v)
             return [x.strip() for x in v.split(",") if x.strip()]
+        return v
+
+    @field_validator("routing_url")
+    @classmethod
+    def http_router(cls, v: str) -> str:
+        v = (v or "").strip().rstrip("/")
+        if not v:
+            return PUBLIC_OSRM
+        if v.lower() in ("off", "none", "false", "0"):
+            return ""
+        if not v.startswith(("http://", "https://")):
+            raise ValueError("ROUTING_URL must start with http:// or https://")
         return v
 
     @model_validator(mode="after")

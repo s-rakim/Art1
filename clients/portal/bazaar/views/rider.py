@@ -38,8 +38,8 @@ def _open_jobs(api) -> dict:
 @require_GET
 @rider_only
 def dashboard(request: HttpRequest) -> HttpResponse:
-    """One page for the whole shift: the map on top, the run in the order
-    the orders came in, then the jobs up for grabs."""
+    """One page for the whole shift: the map on top, the run in the
+    quickest order by road, then the jobs up for grabs."""
     api = auth.api_for(request)
     rider = api.get("/rider/me")
     if is_htmx(request):
@@ -48,9 +48,60 @@ def dashboard(request: HttpRequest) -> HttpResponse:
         run = api.get("/rider/run")
     except ApiError as exc:
         run = {"stops": [], "route": [], "error": exc.message}
+    notes = road_notes(run)
+    for stop in run["stops"]:
+        stop["road_note"] = notes.get(stop["id"])
+    run["summary"] = run_summary(run)
     return render(request, "bazaar/rider/dashboard.html", {
         "rider": rider, "open": _open_jobs(api), "run": run, "blocked": BLOCKED,
     })
+
+
+def _distance(m: float) -> str:
+    return f"{max(50, round(m / 50) * 50)} m" if m < 950 else f"{m / 1000:.{1 if m < 9950 else 0}f} km"
+
+
+def _duration(s: float) -> str:
+    mins = max(1, round(s / 60))
+    return f"{mins} min" if mins < 60 else f"{mins // 60} h" + (f" {mins % 60} min" if mins % 60 else "")
+
+
+def road_notes(run: dict) -> dict[str, str]:
+    """"Shop in about 4 min · door in about 15 min · 3.2 km" for each stop,
+    from the ETAs and road distances the API puts on the route."""
+    at: dict[str, dict] = {}
+    metres = 0.0
+    for w in run.get("route") or []:
+        metres += w.get("leg_distance_m") or 0
+        for did in w.get("delivery_ids") or []:
+            e = at.setdefault(did, {})
+            if w["kind"] == "pickup":
+                e["shop"] = w.get("eta_s")
+            elif w["kind"] == "dropoff":
+                e["door"], e["m"] = w.get("eta_s"), metres
+    notes = {}
+    for did, e in at.items():
+        bits = []
+        if e.get("shop") is not None:
+            bits.append(f"Shop in about {_duration(e['shop'])}")
+        if e.get("door") is not None:
+            bits.append(f"{'door' if bits else 'Door'} in about {_duration(e['door'])}")
+        if e.get("m"):
+            bits.append(_distance(e["m"]))
+        if bits:
+            notes[did] = " · ".join(bits)
+    return notes
+
+
+def run_summary(run: dict) -> str | None:
+    if run.get("distance_m") is None:
+        return None
+    total = _distance(run["distance_m"])
+    if run.get("duration_s") is not None:
+        total += f", about {_duration(run['duration_s'])} with stops"
+    if run.get("routed"):
+        return f"Quickest order by road: {total}."
+    return f"Road directions are unavailable right now, so this is a straight-line estimate: {total}."
 
 
 @require_GET
@@ -70,8 +121,10 @@ def map_json(request: HttpRequest) -> JsonResponse:
     markers: list[dict] = []
     route: list[list[float]] = []
     stop_no = {d["id"]: n for n, d in enumerate(run["stops"], start=1)}
+    # The API's line follows the roads; older APIs only send the stops.
+    path = [p for p in run.get("path") or [] if isinstance(p, dict)]
+    route = [[p["lat"], p["lng"]] for p in path] if len(path) > 1 else [[w["lat"], w["lng"]] for w in run["route"]]
     for w in run["route"]:
-        route.append([w["lat"], w["lng"]])
         if w["kind"] == "rider":
             markers.append({"kind": "rider", "lat": w["lat"], "lng": w["lng"], "label": "You"})
         elif w["kind"] == "pickup":
@@ -104,6 +157,7 @@ def map_json(request: HttpRequest) -> JsonResponse:
     return JsonResponse({
         "markers": markers, "route": route if len(route) > 1 else [],
         "status": open_jobs.get("ride_status"),
+        "summary": run_summary(run),
         "count": len(run["stops"]),
     })
 

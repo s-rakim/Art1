@@ -14,7 +14,8 @@ from ..config import Settings, get_settings
 from ..db import get_conn
 from ..dispatch import hold_days, ready_store_orders, try_assign
 from ..errors import ApiError, not_found
-from ..geo import eta_minutes, haversine_km, point
+from .. import routing
+from ..geo import point
 from ..realtime import publish
 from ..payments import PaymentError, create_stripe_checkout, refund_stripe, verify_stripe_event
 from ..security import sensitive_limit
@@ -507,7 +508,7 @@ def _first_name(name: str | None) -> str:
 
 
 @router.get("/orders/{order_id}/tracking", response_model=s.Tracking)
-async def tracking(order_id: uuid.UUID, user: CurrentUser, conn: Conn):
+async def tracking(order_id: uuid.UUID, user: CurrentUser, conn: Conn, settings: Cfg):
     o = await conn.fetchrow(
         "select id, status, shipping_address from orders where id = $1 and user_id = $2", order_id, user.id
     )
@@ -535,15 +536,15 @@ async def tracking(order_id: uuid.UUID, user: CurrentUser, conn: Conn):
         if live and r["last_lat"] is not None:
             position = {"lat": r["last_lat"], "lng": r["last_lng"], "heading": r["last_heading"],
                         "at": r["last_seen_at"]}
-            here = (r["last_lat"], r["last_lng"])
+            # By road when the router answers. The rider's end is rounded to
+            # about 100 m so a buyer refreshing the page reuses the cached route.
+            here = (round(r["last_lat"], 3), round(r["last_lng"], 3))
             pickup, dropoff = point(r["pickup"]), point(r["dropoff"])
-            km = 0.0
-            if r["status"] == "accepted" and pickup:
-                km += haversine_km(*here, *pickup)
-                here = pickup
             if dropoff:
-                km += haversine_km(*here, *dropoff)
-                eta = eta_minutes(km, r["vehicle"])
+                legs = [here, pickup, dropoff] if r["status"] == "accepted" and pickup else [here, dropoff]
+                secs = await routing.eta_seconds(routing.get_router(settings), legs, r["vehicle"] or "motorbike",
+                                                 settings.routing_stop_seconds)
+                eta = max(1, round(secs / 60)) if secs is not None else None
         deliveries.append({
             "delivery_id": r["id"],
             "store_name": r["store_name"],
@@ -572,7 +573,7 @@ async def tracking(order_id: uuid.UUID, user: CurrentUser, conn: Conn):
 
 
 @router.put("/orders/{order_id}/dropoff", response_model=s.Tracking, dependencies=[sensitive_limit("dropoff")])
-async def move_dropoff(order_id: uuid.UUID, body: s.DropoffIn, user: CurrentUser, conn: Conn):
+async def move_dropoff(order_id: uuid.UUID, body: s.DropoffIn, user: CurrentUser, conn: Conn, settings: Cfg):
     """Move the drop-off pin, for example to the gate the rider should come
     to. Works until the parcel is delivered. A rider already on the way sees
     the new pin straight away."""
@@ -606,4 +607,4 @@ async def move_dropoff(order_id: uuid.UUID, body: s.DropoffIn, user: CurrentUser
             await publish(conn, [f"delivery:{d['id']}", f"rider:{d['rider_id']}", "admin"], {
                 "type": "dropoff", "delivery_id": str(d["id"]), "lat": body.lat, "lng": body.lng,
             })
-    return await tracking(order_id, user, conn)
+    return await tracking(order_id, user, conn, settings)
