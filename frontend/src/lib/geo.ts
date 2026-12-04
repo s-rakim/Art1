@@ -1,4 +1,3 @@
-import { ROUTING_URL } from "./config";
 import type { LatLng } from "./types";
 
 /** Straight-line distance in kilometres. */
@@ -10,28 +9,45 @@ export function km(a: LatLng, b: LatLng) {
   return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-const okPoint = (p: unknown): p is [number, number] =>
-  Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0] as number) <= 180 && Math.abs(p[1] as number) <= 90;
-
 /**
- * The road route through `stops` in order, from an OSRM-compatible server (NEXT_PUBLIC_ROUTING_URL).
- * Returns null when no server is set or it can't answer, and the caller draws straight legs.
+ * Where `p` sits on `path`: the segment it is closest to and how far off it is, in metres.
+ * Flat-earth maths around p, which is plenty for a city-sized route.
  */
-export async function roadPath(stops: LatLng[], signal?: AbortSignal): Promise<LatLng[] | null> {
-  if (!ROUTING_URL || stops.length < 2) return null;
-  const coords = stops.slice(0, 25).map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
-  try {
-    const res = await fetch(`${ROUTING_URL}/route/v1/driving/${coords}?overview=full&geometries=geojson`, {
-      signal: signal && "any" in AbortSignal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : (signal ?? AbortSignal.timeout(8000)),
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-    });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { routes?: Array<{ geometry?: { coordinates?: unknown[] } }> };
-    const line = body.routes?.[0]?.geometry?.coordinates;
-    if (!Array.isArray(line) || line.length < 2 || line.length > 20000 || !line.every(okPoint)) return null;
-    return (line as [number, number][]).map(([lng, lat]) => ({ lat, lng }));
-  } catch {
-    return null;
+export function onPath(p: LatLng, path: LatLng[]): { index: number; metres: number } {
+  if (path.length < 2) return { index: 0, metres: Infinity };
+  const kx = 111320 * Math.cos((p.lat * Math.PI) / 180);
+  const ky = 110540;
+  let best = { index: 0, metres: Infinity };
+  for (let i = 0; i < path.length - 1; i++) {
+    const ax = (path[i].lng - p.lng) * kx, ay = (path[i].lat - p.lat) * ky;
+    const bx = (path[i + 1].lng - p.lng) * kx, by = (path[i + 1].lat - p.lat) * ky;
+    const dx = bx - ax, dy = by - ay;
+    const len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
+    const d = Math.hypot(ax + t * dx, ay + t * dy);
+    if (d < best.metres) best = { index: i, metres: d };
   }
+  return best;
+}
+
+/** How far off the line a rider can be before we work out a new one: GPS wobble plus a street's width. */
+export const OFF_ROUTE_M = 60;
+
+/** The part of the line still ahead of the rider, starting where they are. */
+export function ahead(p: LatLng, path: LatLng[]): LatLng[] {
+  if (path.length < 2) return path;
+  const { index, metres } = onPath(p, path);
+  if (metres > OFF_ROUTE_M * 3) return [p, ...path];
+  return [p, ...path.slice(index + 1)];
+}
+
+/** "850 m" or "4.2 km". */
+export function distanceLabel(m: number) {
+  return m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(m < 9950 ? 1 : 0)} km`;
+}
+
+/** "6 min" or "1 h 20 min". */
+export function durationLabel(s: number) {
+  const min = Math.max(1, Math.round(s / 60));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
 }

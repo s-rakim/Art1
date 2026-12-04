@@ -858,6 +858,11 @@ class Page_Store_(TypedDict):
     page_size: int
 
 
+class PathPoint(TypedDict):
+    lat: float
+    lng: float
+
+
 class PaymentCheck(TypedDict):
     due_cents: int
     paid_cents: int
@@ -1258,6 +1263,10 @@ class RiderRun(TypedDict):
     run_id: str | None
     stops: list["RiderDelivery"]
     route: list["Waypoint"]
+    path: NotRequired[list["PathPoint"]]
+    routed: NotRequired[bool]
+    distance_m: NotRequired[int | None]
+    duration_s: NotRequired[int | None]
 
 
 class RiderStore(TypedDict):
@@ -1760,6 +1769,9 @@ class Waypoint(TypedDict):
     lng: float
     label: str | None
     delivery_ids: list[str]
+    leg_distance_m: NotRequired[int | None]
+    leg_duration_s: NotRequired[int | None]
+    eta_s: NotRequired[int | None]
 
 
 class WishlistIn(TypedDict):

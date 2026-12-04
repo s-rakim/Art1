@@ -19,6 +19,7 @@ from ..errors import ApiError, forbidden, not_found
 from ..geo import coarse, haversine_km, point
 from .. import dispatch
 from .. import payments_bank as bank
+from .. import routing
 from ..realtime import publish
 from ..security import sensitive_limit
 
@@ -172,12 +173,24 @@ class Waypoint(s.BaseModel):
     lng: float
     label: str | None
     delivery_ids: list[uuid.UUID]
+    leg_distance_m: int | None = Field(None, description="From the point before this one, by road when routed.")
+    leg_duration_s: int | None = Field(None, description="Riding time for that leg, in seconds.")
+    eta_s: int | None = Field(None, description="Seconds from now until you get here, counting a few minutes at each stop before it. Null when your position isn't known.")
+
+
+class PathPoint(s.BaseModel):
+    lat: float
+    lng: float
 
 
 class RiderRun(s.BaseModel):
     run_id: uuid.UUID | None
-    stops: list[RiderDelivery]
-    route: list[Waypoint]
+    stops: list[RiderDelivery] = Field(description="Stops still to do in the order of the route, then finished ones.")
+    route: list[Waypoint] = Field(description="You, then shops to collect from and drop-offs in the quickest order by road. A drop-off never comes before its shop.")
+    path: list[PathPoint] = Field([], description="The line to follow through the route: along the roads when routed, straight legs when not.")
+    routed: bool = Field(False, description="True when path, distances and times come from the road router.")
+    distance_m: int | None = Field(None, description="The whole run from where you are.")
+    duration_s: int | None = Field(None, description="The whole run from where you are, with stops.")
 
 
 class PaymentMatch(s.BaseModel):
@@ -759,12 +772,21 @@ async def skip(store_order_id: uuid.UUID, rider: Rider, conn: Conn, settings: Cf
 
 
 @router.get("/run", response_model=RiderRun)
-async def run(rider: Rider, conn: Conn):
-    """The jobs on your current run in the order they were placed, and the
-    way to go: shops you still have to collect from, then drop-offs, oldest
-    order first. Stops stay on the run (delivered ones too) until you start
-    the next one."""
-    r = await conn.fetchrow("select current_run_id, last_lat, last_lng from riders where id = $1", rider.id)
+async def run(
+    rider: Rider, conn: Conn, settings: Cfg,
+    lat: Annotated[float | None, Query(ge=-90, le=90, description="Your live position, to route from it instead of the last one sent.")] = None,
+    lng: Annotated[float | None, Query(ge=-180, le=180)] = None,
+):
+    """The jobs on your current run and the way to go: shops you still have to
+    collect from and drop-offs, in the quickest order by road, never a
+    drop-off before its shop. Each waypoint carries the road distance and
+    time from the one before and an ETA. Stops stay on the run (delivered
+    ones too) until you start the next one.
+
+    Send lat and lng from the phone's own fix to reroute right away after
+    taking a different road. When the router can't be reached the order
+    falls back to straight-line distance and path is straight legs."""
+    r = await conn.fetchrow("select current_run_id, last_lat, last_lng, vehicle from riders where id = $1", rider.id)
     if r["current_run_id"] is None:
         return {"run_id": None, "stops": [], "route": []}
     recs = await conn.fetch(
@@ -774,25 +796,36 @@ async def run(rider: Rider, conn: Conn):
         rider.id, r["current_run_id"],
     )
     stops = [await _view(conn, d) for d in recs]
-    route: list[dict] = []
-    if r["last_lat"] is not None:
-        route.append({"kind": "rider", "lat": r["last_lat"], "lng": r["last_lng"], "label": None, "delivery_ids": []})
+    if lat is not None and lng is not None:
+        start = (lat, lng)
+    elif r["last_lat"] is not None:
+        start = (float(r["last_lat"]), float(r["last_lng"]))
+    else:
+        start = None
+    waypoints: list[dict] = []
     shops: dict[uuid.UUID, dict] = {}
     for d, stop in zip(recs, stops, strict=True):
         p = d["pickup"] or {}
-        if d["status"] == "accepted" and _num(p.get("lat")) is not None:
+        if d["status"] == "accepted" and _num(p.get("lat")) is not None and _num(p.get("lng")) is not None:
             wp = shops.get(d["store_id"])
             if wp is None:
                 wp = shops[d["store_id"]] = {"kind": "pickup", "lat": p["lat"], "lng": p["lng"],
                                              "label": stop["store"]["name"], "delivery_ids": []}
-                route.append(wp)
+                waypoints.append(wp)
             wp["delivery_ids"].append(d["id"])
     for d in recs:
         q = d["dropoff"] or {}
-        if d["status"] in ("accepted", "picked_up") and _num(q.get("lat")) is not None:
-            route.append({"kind": "dropoff", "lat": q["lat"], "lng": q["lng"], "label": q.get("label"),
-                          "delivery_ids": [d["id"]]})
-    return {"run_id": r["current_run_id"], "stops": stops, "route": route}
+        if d["status"] in ("accepted", "picked_up") and _num(q.get("lat")) is not None and _num(q.get("lng")) is not None:
+            waypoints.append({"kind": "dropoff", "lat": q["lat"], "lng": q["lng"], "label": q.get("label"),
+                              "delivery_ids": [d["id"]]})
+    plan = await routing.plan_run(routing.get_router(settings), start, waypoints, r["vehicle"] or "motorbike",
+                                  settings.routing_stop_seconds)
+    if not waypoints and start:
+        plan["route"] = [{"kind": "rider", "lat": start[0], "lng": start[1], "label": None, "delivery_ids": []}]
+    # Stops follow the route: first the one whose drop-off comes first.
+    place = {did: n for n, w in enumerate(plan["route"]) if w["kind"] == "dropoff" for did in w["delivery_ids"]}
+    stops.sort(key=lambda v: (v["status"] not in ("accepted", "picked_up", "arrived"), place.get(v["id"], len(place))))
+    return {"run_id": r["current_run_id"], "stops": stops, **plan}
 
 
 # ---------------------------------------------------------------------------

@@ -1306,10 +1306,15 @@ export interface paths {
         };
         /**
          * Run
-         * @description The jobs on your current run in the order they were placed, and the
-         *     way to go: shops you still have to collect from, then drop-offs, oldest
-         *     order first. Stops stay on the run (delivered ones too) until you start
-         *     the next one.
+         * @description The jobs on your current run and the way to go: shops you still have to
+         *     collect from and drop-offs, in the quickest order by road, never a
+         *     drop-off before its shop. Each waypoint carries the road distance and
+         *     time from the one before and an ETA. Stops stay on the run (delivered
+         *     ones too) until you start the next one.
+         *
+         *     Send lat and lng from the phone's own fix to reroute right away after
+         *     taking a different road. When the router can't be reached the order
+         *     falls back to straight-line distance and path is straight legs.
          */
         get: operations["run_api_v1_rider_run_get"];
         put?: never;
@@ -3836,6 +3841,13 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** PathPoint */
+        PathPoint: {
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+        };
         /** PaymentCheck */
         PaymentCheck: {
             /**
@@ -4689,10 +4701,38 @@ export interface components {
         RiderRun: {
             /** Run Id */
             run_id: string | null;
-            /** Stops */
+            /**
+             * Stops
+             * @description Stops still to do in the order of the route, then finished ones.
+             */
             stops: components["schemas"]["RiderDelivery"][];
-            /** Route */
+            /**
+             * Route
+             * @description You, then shops to collect from and drop-offs in the quickest order by road. A drop-off never comes before its shop.
+             */
             route: components["schemas"]["Waypoint"][];
+            /**
+             * Path
+             * @description The line to follow through the route: along the roads when routed, straight legs when not.
+             * @default []
+             */
+            path: components["schemas"]["PathPoint"][];
+            /**
+             * Routed
+             * @description True when path, distances and times come from the road router.
+             * @default false
+             */
+            routed: boolean;
+            /**
+             * Distance M
+             * @description The whole run from where you are.
+             */
+            distance_m?: number | null;
+            /**
+             * Duration S
+             * @description The whole run from where you are, with stops.
+             */
+            duration_s?: number | null;
         };
         /** RiderStore */
         RiderStore: {
@@ -5726,6 +5766,21 @@ export interface components {
             label: string | null;
             /** Delivery Ids */
             delivery_ids: string[];
+            /**
+             * Leg Distance M
+             * @description From the point before this one, by road when routed.
+             */
+            leg_distance_m?: number | null;
+            /**
+             * Leg Duration S
+             * @description Riding time for that leg, in seconds.
+             */
+            leg_duration_s?: number | null;
+            /**
+             * Eta S
+             * @description Seconds from now until you get here, counting a few minutes at each stop before it. Null when your position isn't known.
+             */
+            eta_s?: number | null;
         };
         /** WishlistIn */
         WishlistIn: {
@@ -8531,7 +8586,11 @@ export interface operations {
     };
     run_api_v1_rider_run_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Your live position, to route from it instead of the last one sent. */
+                lat?: number | null;
+                lng?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8545,6 +8604,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RiderRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
