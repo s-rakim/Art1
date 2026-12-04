@@ -23,6 +23,7 @@
     {% include "bazaar/_field.html" with name="city" label="City" value=values.city required=1 error=errors.city %}
   </div>
   <div class="field-wrap"><label class="label" for="vehicle">Vehicle</label><select class="field" id="vehicle" name="vehicle">{% for v, l in vehicles %}<option value="{{ v }}"{% if values.vehicle == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  {% include "bazaar/_field.html" with name="id_number" label="National ID or passport number" value=values.id_number required=1 error=errors.id_number %}
   {% include "bazaar/_field.html" with name="licence_number" label="Licence number (if you drive)" value=values.licence_number %}
   <div><button class="btn btn-primary" type="submit">Send application</button></div>
 </form>

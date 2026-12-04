@@ -6326,6 +6326,60 @@
         }
       }
     },
+    "/api/v1/admin/riders/{rider_id}/terms": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Rider Terms",
+        "description": "Book the interview and record the commission agreed with the rider.\nWorks for applicants and hired riders alike. Sending null clears a\nvalue, leaving it out keeps it.",
+        "operationId": "rider_terms_api_v1_admin_riders__rider_id__terms_patch",
+        "parameters": [
+          {
+            "name": "rider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rider Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationTerms"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRider"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/deliveries": {
       "get": {
         "tags": [
@@ -7854,6 +7908,17 @@
             ],
             "title": "Licence Number"
           },
+          "id_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Number"
+          },
           "status": {
             "type": "string",
             "title": "Status"
@@ -7942,6 +8007,40 @@
               }
             ],
             "title": "Approved At"
+          },
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
           }
         },
         "type": "object",
@@ -7953,6 +8052,7 @@
           "city",
           "vehicle",
           "licence_number",
+          "id_number",
           "status",
           "review_note",
           "is_online",
@@ -7963,7 +8063,10 @@
           "active_deliveries",
           "completed_deliveries",
           "created_at",
-          "approved_at"
+          "approved_at",
+          "interview_at",
+          "interview_place",
+          "commission_rate"
         ],
         "title": "AdminRider"
       },
@@ -8012,6 +8115,17 @@
             ],
             "title": "Licence Number"
           },
+          "id_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Number"
+          },
           "status": {
             "type": "string",
             "title": "Status"
@@ -8101,6 +8215,40 @@
             ],
             "title": "Approved At"
           },
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
           "unpaid_earnings_cents": {
             "type": "integer",
             "title": "Unpaid Earnings Cents"
@@ -8122,6 +8270,7 @@
           "city",
           "vehicle",
           "licence_number",
+          "id_number",
           "status",
           "review_note",
           "is_online",
@@ -8133,6 +8282,9 @@
           "completed_deliveries",
           "created_at",
           "approved_at",
+          "interview_at",
+          "interview_place",
+          "commission_rate",
           "unpaid_earnings_cents",
           "jobs"
         ],
@@ -8339,6 +8491,44 @@
               }
             ],
             "title": "Approved At"
+          },
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
+          "plan_commission_rate": {
+            "type": "number",
+            "title": "Plan Commission Rate"
           }
         },
         "type": "object",
@@ -8355,12 +8545,53 @@
           "review_note",
           "product_count",
           "created_at",
-          "approved_at"
+          "approved_at",
+          "interview_at",
+          "interview_place",
+          "commission_rate",
+          "plan_commission_rate"
         ],
         "title": "AdminStore"
       },
       "AdminStoreUpdate": {
         "properties": {
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
           "status": {
             "anyOf": [
               {
@@ -8443,6 +8674,51 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ApplicationDecision"
+      },
+      "ApplicationTerms": {
+        "properties": {
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ApplicationTerms",
+        "description": "What the admins agree with an applicant: when and where they meet,\nand the commission rate the applicant works on."
       },
       "AuditRow": {
         "properties": {
@@ -14444,6 +14720,13 @@
             "pattern": "^[0-9+() .-]+$",
             "title": "Phone"
           },
+          "id_number": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 4,
+            "pattern": "^[A-Za-z0-9 /-]+$",
+            "title": "Id Number"
+          },
           "city": {
             "type": "string",
             "maxLength": 120,
@@ -14480,6 +14763,7 @@
         "required": [
           "full_name",
           "phone",
+          "id_number",
           "city",
           "vehicle"
         ],
@@ -14834,6 +15118,29 @@
           },
           "rules": {
             "$ref": "#/components/schemas/RiderRules"
+          },
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
           }
         },
         "type": "object",
@@ -15592,6 +15899,29 @@
               }
             ],
             "title": "Pickup Lng"
+          },
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
           }
         },
         "type": "object",
@@ -17089,6 +17419,20 @@
             "minLength": 1,
             "title": "Store Name"
           },
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "pattern": "^[0-9+() .-]+$",
+            "title": "Phone"
+          },
+          "id_number": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 4,
+            "pattern": "^[A-Za-z0-9 /-]+$",
+            "title": "Id Number"
+          },
           "slug": {
             "anyOf": [
               {
@@ -17163,6 +17507,8 @@
         "type": "object",
         "required": [
           "store_name",
+          "phone",
+          "id_number",
           "country",
           "support_email",
           "business"

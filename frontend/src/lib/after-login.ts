@@ -42,8 +42,9 @@ export async function landingFor(sb: SupabaseClient, session: Session, nextParam
   const applicant = role === "rider_applicant" || (requested === "rider" && role === "customer" && !metaRoles.includes("rider"));
   if (applicant) {
     const status = await ensureApplication(token, session.user.user_metadata?.rider_application, riderStatus);
+    const interview = status === "applicant" ? await bookedInterview(token) : null;
     await sb.auth.signOut();
-    return { blocked: blockedMessage(status) };
+    return { blocked: blockedMessage(status, interview) };
   }
 
   if (role === "admin") return { go: "/admin" };
@@ -70,11 +71,12 @@ async function ensureApplication(token: string, saved: unknown, known: string | 
   const body = {
     full_name: text(a.full_name, 120),
     phone: text(a.phone, 32),
+    id_number: text(a.id_number, 30),
     city: text(a.city, 120),
     vehicle: VEHICLES.find((v) => v === a.vehicle) ?? "bicycle",
     licence_number: text(a.licence_number, 40) || null,
   };
-  if (!body.full_name || !body.phone || !body.city) return null;
+  if (!body.full_name || !body.phone || !body.id_number || !body.city) return null;
   try {
     return (await api.applyRider(token, body)).status;
   } catch {
@@ -82,7 +84,20 @@ async function ensureApplication(token: string, saved: unknown, known: string | 
   }
 }
 
-function blockedMessage(status: string | null): string {
+/** "Tue 12 Jan, 10:30 at the market office", if the team has booked one. */
+async function bookedInterview(token: string): Promise<string | null> {
+  try {
+    const r = await api.riderStatus(token);
+    if (!r.interview_at) return null;
+    const when = new Date(r.interview_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    return r.interview_place ? `${when}, ${r.interview_place}` : when;
+  } catch {
+    return null;
+  }
+}
+
+function blockedMessage(status: string | null, interview: string | null = null): string {
+  if (interview) return `Thanks for applying to ride. Your interview with the market team is booked for ${interview}. You'll be able to log in once you're hired.`;
   if (status === "rejected") return "Your rider application wasn't approved this time. Reply to the email from the market team if you'd like them to look again.";
   if (status === "suspended" || status === "inactive") return "Your rider account is paused. Contact the market team to get back on the road.";
   if (!status) return "We couldn't find your rider application. Fill in the hiring form again and we'll take it from there.";

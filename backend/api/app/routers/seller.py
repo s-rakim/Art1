@@ -96,6 +96,7 @@ async def apply(body: s.StoreApplicationIn, user: CurrentUser, conn: Conn):
         application = {
             "business": body.business.model_dump(),
             "message": body.message,
+            "contact": {"phone": body.phone, "id_number": body.id_number, "email": user.email},
         }
         rec = await conn.fetchrow(
             """insert into stores (owner_id, slug, name, tagline, description, country, support_email,
@@ -129,7 +130,8 @@ async def seller_me(ctx: Seller, conn: Conn):
         """select s.id, s.slug, s.name, s.tagline, s.description, s.logo_url, s.banner_url, s.banner_color,
                   s.accent_color, s.country, s.support_email, s.rating_avg::float as rating,
                   s.rating_count as review_count, s.created_at, s.status, s.review_note,
-                  s.pickup_address, s.pickup_lat, s.pickup_lng,
+                  s.pickup_address, s.pickup_lat, s.pickup_lng, s.interview_at, s.interview_place,
+                  s.commission_rate::float as agreed_rate,
                   (select count(*) from products p where p.store_id = s.id and p.status = 'active')::int as product_count
              from stores s where s.id = $1""",
         ctx.store_id,
@@ -145,9 +147,13 @@ async def seller_me(ctx: Seller, conn: Conn):
              from store_subscriptions where store_id = $1 and status <> 'canceled'""",
         ctx.store_id,
     )
+    plan = dict(plan)
+    # The commission agreed at the interview replaces the plan's rate.
+    if st["agreed_rate"] is not None:
+        plan["commission_rate"] = st["agreed_rate"]
     return {
         "store": dict(st),
-        "plan": dict(plan),
+        "plan": plan,
         "subscription": dict(sub) if sub else None,
         "balance": await _balance(conn, ctx.store_id, plan["currency"]),
         "product_limit": plan["product_limit"],

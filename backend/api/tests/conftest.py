@@ -171,6 +171,8 @@ async def open_store(actor_factory, admin: Actor, plan: str = "starter", name: s
         f"{API}/seller/applications",
         json={
             "store_name": name or f"Shop {seller.id.hex[:6]}",
+            "phone": "+233 20 555 0101",
+            "id_number": "GHA-123456789",
             "country": "GH",
             "support_email": "help@example.com",
             "plan_code": plan,
@@ -216,7 +218,7 @@ async def hire_rider(actor_factory, admin: Actor, lat=5.61, lng=-0.18) -> Actor:
     rider = actor_factory("Kofi Rider")
     r = await rider.post(
         f"{API}/rider/applications",
-        json={"full_name": "Kofi Mensah", "phone": "+233 20 123 4567", "city": "Accra", "vehicle": "motorbike"},
+        json={"full_name": "Kofi Mensah", "phone": "+233 20 123 4567", "city": "Accra", "vehicle": "motorbike", "id_number": "A1234567"},
     )
     assert r.status_code == 201, r.text
     r = await admin.patch(f"{API}/admin/riders/{rider.id}", json={"status": "active"})

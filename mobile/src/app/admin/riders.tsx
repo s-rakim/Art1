@@ -54,8 +54,16 @@ function RiderCard({ r, onChange }: { r: Schemas['AdminRider']; onChange: () => 
         </Row>
       </Row>
       <T small muted>
-        {label(r.vehicle)} · {r.city} · {r.licence_number ? `licence ${r.licence_number} · ` : ''}applied {timeAgo(r.created_at)}
+        {label(r.vehicle)} · {r.city} · {r.id_number ? `ID ${r.id_number} · ` : ''}{r.licence_number ? `licence ${r.licence_number} · ` : ''}applied {timeAgo(r.created_at)}
       </T>
+      {r.status === 'applicant' ? (
+        <T small muted>
+          {r.interview_at
+            ? `Interview ${new Date(r.interview_at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${r.interview_place ? `, ${r.interview_place}` : ''}`
+            : 'No interview booked yet. Book it on the website console.'}
+          {r.commission_rate != null ? ` · ${+(r.commission_rate * 100).toFixed(2)}% commission agreed` : ''}
+        </T>
+      ) : null}
       {r.status === 'active' ? (
         <T small muted>
           {r.completed_deliveries} delivered · {r.active_deliveries} on the road · seen {timeAgo(r.last_seen_at) || 'never'}

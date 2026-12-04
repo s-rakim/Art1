@@ -392,9 +392,11 @@ def apply(request: HttpRequest) -> HttpResponse:
                 "country": (text(request.POST, "country", required=True, max_len=2, label="Country") or "").upper(),
                 "support_email": text(request.POST, "support_email", required=True, max_len=254, label="Support email"),
                 "plan_code": plan if plan in {p["code"] for p in plans} else "starter",
+                "phone": text(request.POST, "phone", required=True, max_len=32, label="Phone"),
+                "id_number": text(request.POST, "id_number", required=True, max_len=30, label="ID number"),
                 "business": {
                     "legal_name": text(request.POST, "legal_name", required=True, max_len=160, label="Business name"),
-                    "phone": text(request.POST, "phone", max_len=40),
+                    "phone": text(request.POST, "phone", max_len=32),
                 },
                 "message": text(request.POST, "message", max_len=1000),
             })

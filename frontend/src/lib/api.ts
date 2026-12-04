@@ -360,6 +360,7 @@ function toSellerProfile(m: S["SellerMe"], plans?: Plan[]): SellerProfile {
       country: st.country ?? "", joined_at: st.created_at, rating: st.rating, review_count: st.review_count,
       product_count: st.product_count ?? 0, status: st.status, plan: m.plan.code,
       support_email: st.support_email, review_note: st.review_note,
+      interview_at: st.interview_at ?? null, interview_place: st.interview_place ?? null,
       pickup: st.pickup_lat != null && st.pickup_lng != null
         ? {
             lat: st.pickup_lat, lng: st.pickup_lng,
@@ -501,8 +502,12 @@ function toRider(r: S["AdminRider"] | S["RiderMe"]): Rider {
     applied_at: a.created_at ?? r.last_seen_at ?? "",
     review_note: r.review_note,
     licence_number: a.licence_number ?? null,
+    id_number: a.id_number ?? null,
     ride_status: rideStatus((r as unknown as Record<string, unknown>).ride_status),
     rules: toRules((r as unknown as Record<string, unknown>).rules),
+    interview_at: r.interview_at ?? null,
+    interview_place: r.interview_place ?? null,
+    commission_rate: a.commission_rate ?? null,
   };
 }
 
@@ -1324,6 +1329,9 @@ export const api = {
     get<S["Page_AdminRider_"], Paged<Rider>>(`/admin/rider-applications${qs({ page_size: 100 })}`, { token, authed: true }, (p) => mapPage(p, toRider), () => page(logi.riders.filter((r) => r.status === "applicant"), 1, 200)),
   adminUpdateRider: (token: string | null, id: string, status: S["AdminRiderUpdate"]["status"], review_note?: string) =>
     get<S["AdminRider"], Rider>(`/admin/riders/${enc(id)}`, { token, method: "PATCH", body: { status, review_note: review_note ?? null }, authed: true }, toRider, () => ({ ...logi.riders.find((r) => r.id === id)!, status })),
+  /** Books a rider's interview and records the commission agreed with them. Null clears a value; a missing key keeps it. */
+  adminRiderTerms: (token: string | null, id: string, body: S["ApplicationTerms"]) =>
+    get<S["AdminRider"], Rider>(`/admin/riders/${enc(id)}/terms`, { token, method: "PATCH", body, authed: true }, toRider, () => ({ ...logi.riders.find((r) => r.id === id)!, ...body })),
   /** Marks all of a rider's unpaid earnings as paid, after you've paid them outside the app. */
   adminSettleRider: (token: string | null, id: string) =>
     request<{ rider_id: string; paid_cents: number }>(`/admin/riders/${enc(id)}/settle`, { token, method: "POST", body: {}, authed: true }, () => ({ rider_id: id, paid_cents: 18450 })),

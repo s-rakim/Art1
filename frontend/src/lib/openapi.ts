@@ -1865,6 +1865,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/riders/{rider_id}/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rider Terms
+         * @description Book the interview and record the commission agreed with the rider.
+         *     Works for applicants and hired riders alike. Sending null clears a
+         *     value, leaving it out keeps it.
+         */
+        patch: operations["rider_terms_api_v1_admin_riders__rider_id__terms_patch"];
+        trace?: never;
+    };
     "/api/v1/admin/deliveries": {
         parameters: {
             query?: never;
@@ -2346,6 +2368,8 @@ export interface components {
             vehicle: string;
             /** Licence Number */
             licence_number: string | null;
+            /** Id Number */
+            id_number: string | null;
             /** Status */
             status: string;
             /** Review Note */
@@ -2371,6 +2395,12 @@ export interface components {
             created_at: string;
             /** Approved At */
             approved_at: string | null;
+            /** Interview At */
+            interview_at: string | null;
+            /** Interview Place */
+            interview_place: string | null;
+            /** Commission Rate */
+            commission_rate: number | null;
         };
         /** AdminRiderDetail */
         AdminRiderDetail: {
@@ -2391,6 +2421,8 @@ export interface components {
             vehicle: string;
             /** Licence Number */
             licence_number: string | null;
+            /** Id Number */
+            id_number: string | null;
             /** Status */
             status: string;
             /** Review Note */
@@ -2416,6 +2448,12 @@ export interface components {
             created_at: string;
             /** Approved At */
             approved_at: string | null;
+            /** Interview At */
+            interview_at: string | null;
+            /** Interview Place */
+            interview_place: string | null;
+            /** Commission Rate */
+            commission_rate: number | null;
             /** Unpaid Earnings Cents */
             unpaid_earnings_cents: number;
             /** Jobs */
@@ -2498,9 +2536,23 @@ export interface components {
             created_at: string;
             /** Approved At */
             approved_at: string | null;
+            /** Interview At */
+            interview_at: string | null;
+            /** Interview Place */
+            interview_place: string | null;
+            /** Commission Rate */
+            commission_rate: number | null;
+            /** Plan Commission Rate */
+            plan_commission_rate: number;
         };
         /** AdminStoreUpdate */
         AdminStoreUpdate: {
+            /** Interview At */
+            interview_at?: string | null;
+            /** Interview Place */
+            interview_place?: string | null;
+            /** Commission Rate */
+            commission_rate?: number | null;
             /** Status */
             status?: ("active" | "suspended" | "rejected") | null;
             /** Plan Code */
@@ -2520,6 +2572,19 @@ export interface components {
         ApplicationDecision: {
             /** Note */
             note?: string | null;
+        };
+        /**
+         * ApplicationTerms
+         * @description What the admins agree with an applicant: when and where they meet,
+         *     and the commission rate the applicant works on.
+         */
+        ApplicationTerms: {
+            /** Interview At */
+            interview_at?: string | null;
+            /** Interview Place */
+            interview_place?: string | null;
+            /** Commission Rate */
+            commission_rate?: number | null;
         };
         /** AuditRow */
         AuditRow: {
@@ -4519,6 +4584,8 @@ export interface components {
             full_name: string;
             /** Phone */
             phone: string;
+            /** Id Number */
+            id_number: string;
             /** City */
             city: string;
             /**
@@ -4648,6 +4715,10 @@ export interface components {
              */
             ride_status: "offline" | "idle" | "delivering";
             rules: components["schemas"]["RiderRules"];
+            /** Interview At */
+            interview_at?: string | null;
+            /** Interview Place */
+            interview_place?: string | null;
         };
         /** RiderPayoutOut */
         RiderPayoutOut: {
@@ -4914,6 +4985,10 @@ export interface components {
             pickup_lat: number | null;
             /** Pickup Lng */
             pickup_lng: number | null;
+            /** Interview At */
+            interview_at?: string | null;
+            /** Interview Place */
+            interview_place?: string | null;
         };
         /** SellerVariant */
         SellerVariant: {
@@ -5322,6 +5397,10 @@ export interface components {
         StoreApplicationIn: {
             /** Store Name */
             store_name: string;
+            /** Phone */
+            phone: string;
+            /** Id Number */
+            id_number: string;
             /** Slug */
             slug?: string | null;
             /** Tagline */
@@ -9717,6 +9796,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ApplicationDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRider"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rider_terms_api_v1_admin_riders__rider_id__terms_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationTerms"];
             };
         };
         responses: {

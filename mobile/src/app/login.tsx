@@ -1,19 +1,22 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { config } from '@/lib/config';
 import { supabase } from '@/lib/supabase';
 import { color, font, radius, space } from '@/theme';
 import { Button, ErrorText, Field, Notice, Segmented } from '@/ui';
 import { Logo } from '@/ui/Logo';
 
-type Mode = 'signin' | 'shopper' | 'rider';
+type Mode = 'signin' | 'shopper';
 
 /**
  * One login for everyone. The server decides what the account is (shopper,
- * vendor, rider or admin) and the app opens that area. Vendors and admins
- * are created by invitation, so the sign up choices are shopper and rider.
+ * vendor, rider or admin) and the app opens that area. Only shoppers sign up
+ * here: vendors and riders apply on the website, the admins interview them
+ * and agree their commission, and once approved they sign in here with the
+ * same email and password.
  */
 export default function Login() {
   const [mode, setMode] = useState<Mode>('signin');
@@ -42,7 +45,7 @@ export default function Login() {
         const { data, error: e } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: name.trim(), requested_role: mode === 'rider' ? 'rider' : 'customer' } },
+          options: { data: { full_name: name.trim(), requested_role: 'customer' } },
         });
         if (e) throw e;
         if (data.session) router.replace('/');
@@ -84,13 +87,9 @@ export default function Login() {
                 }}
                 options={[
                   { value: 'signin', label: 'Sign in' },
-                  { value: 'shopper', label: 'New shopper' },
-                  { value: 'rider', label: 'Ride with us' },
+                  { value: 'shopper', label: 'Create account' },
                 ]}
               />
-              {mode === 'rider' ? (
-                <Notice icon="moped" text="Create an account, then fill in the rider form. You can start riding once the team has hired you." />
-              ) : null}
               {mode !== 'signin' ? <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" textContentType="name" /> : null}
               <Field
                 label="Email"
@@ -116,6 +115,12 @@ export default function Login() {
               <Button title={mode === 'signin' ? 'Sign in' : 'Create account'} onPress={submit} loading={busy} />
               {mode === 'signin' ? <Button title="Forgot password" variant="ghost" onPress={reset} /> : null}
             </View>
+            <View style={st.panel}>
+              <Text style={st.applyText}>
+                Want to sell in the market or ride for us? Applications are on our website. Once you{"'"}re approved, sign in here.
+              </Text>
+              <Button title="Apply on the website" icon="open-in-new" variant="secondary" onPress={() => Linking.openURL(`${config.apiUrl}/#apply`)} />
+            </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -128,4 +133,5 @@ const st = StyleSheet.create({
   brand: { alignItems: 'center', gap: space.s },
   brandName: { color: '#fff', fontSize: font.display, fontWeight: '700' },
   panel: { backgroundColor: color.mainBackgroundBlur, borderRadius: radius.large, padding: space.l, gap: space.m },
+  applyText: { color: color.mainText, fontSize: font.body },
 });

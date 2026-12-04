@@ -42,13 +42,17 @@ AVAILABLE = f"""
 """
 
 
-async def rules(conn: asyncpg.Connection) -> asyncpg.Record:
-    """The admin's rider settings."""
+async def rules(conn: asyncpg.Connection, rider_id: uuid.UUID | None = None) -> asyncpg.Record:
+    """The admin's rider settings. With a rider, commission_rate is the rate
+    agreed with that rider at their interview, if there is one."""
     return await conn.fetchrow(
-        """select rider_fee_cents, rider_commission_rate::float as commission_rate,
-                  rider_pool_radius_km::float as pool_radius_km, rider_batch_radius_km::float as batch_radius_km,
-                  rider_pickup_radius_km::float as pickup_radius_km, rider_max_batch as max_batch
-             from app_settings"""
+        """select a.rider_fee_cents,
+                  coalesce((select r.commission_rate from riders r where r.id = $1),
+                           a.rider_commission_rate)::float as commission_rate,
+                  a.rider_pool_radius_km::float as pool_radius_km, a.rider_batch_radius_km::float as batch_radius_km,
+                  a.rider_pickup_radius_km::float as pickup_radius_km, a.rider_max_batch as max_batch
+             from app_settings a""",
+        rider_id,
     )
 
 
@@ -90,7 +94,7 @@ async def create_delivery(
            values ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8, $9, $10,
                    case when $10 = 'accepted' then now() end, $11) returning id""",
         so["id"], so["store_id"], rider_id, pickup, dropoff,
-        f"{secrets.randbelow(1_000_000):06d}", earning(await rules(conn), so["shipping_cents"]),
+        f"{secrets.randbelow(1_000_000):06d}", earning(await rules(conn, rider_id), so["shipping_cents"]),
         so["currency"], note, status, run_id,
     )
 

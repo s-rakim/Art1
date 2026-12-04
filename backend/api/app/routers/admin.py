@@ -298,6 +298,8 @@ async def income(_: AdminUser, conn: Conn, settings: Cfg, period: Literal["7d", 
 ADMIN_STORE = """
     select s.id, s.slug, s.name, s.status, pl.code as plan_code, p.email as owner_email, s.country,
            s.support_email, s.application, s.review_note, s.created_at, s.approved_at,
+           s.interview_at, s.interview_place, s.commission_rate::float as commission_rate,
+           pl.commission_rate::float as plan_commission_rate,
            (select count(*) from products x where x.store_id = s.id and x.status = 'active')::int as product_count
       from stores s join store_plans pl on pl.id = s.plan_id join profiles p on p.id = s.owner_id
 """
@@ -354,6 +356,11 @@ async def update_store(store_id: uuid.UUID, body: s.AdminStoreUpdate, _: AdminUs
             )
         if body.review_note is not None:
             await conn.execute("update stores set review_note = $2 where id = $1", store_id, body.review_note)
+        # Interview and agreed commission. Sending null clears a value, leaving
+        # it out keeps it.
+        for col in ("interview_at", "interview_place", "commission_rate"):
+            if col in body.model_fields_set:
+                await conn.execute(f"update stores set {col} = $2 where id = $1", store_id, getattr(body, col))
 
         if body.status and body.status != st["status"]:
             if body.status == "active":
@@ -693,6 +700,7 @@ class AdminRider(s.BaseModel):
     city: str
     vehicle: str
     licence_number: str | None
+    id_number: str | None
     status: str
     review_note: str | None
     is_online: bool
@@ -704,6 +712,10 @@ class AdminRider(s.BaseModel):
     completed_deliveries: int
     created_at: datetime
     approved_at: datetime | None
+    interview_at: datetime | None
+    interview_place: str | None
+    # The rate agreed with this rider; null means the default in Pricing.
+    commission_rate: float | None
 
 
 class AdminRiderUpdate(s.Strict):
@@ -712,8 +724,9 @@ class AdminRiderUpdate(s.Strict):
 
 
 RIDER_SELECT = """
-    select r.id, r.full_name, p.email, r.phone, r.city, r.vehicle, r.licence_number, r.status, r.review_note,
+    select r.id, r.full_name, p.email, r.phone, r.city, r.vehicle, r.licence_number, r.id_number, r.status, r.review_note,
            r.is_online, r.last_lat, r.last_lng, r.last_heading, r.last_seen_at, r.created_at, r.approved_at,
+           r.interview_at, r.interview_place, r.commission_rate::float as commission_rate,
            (select count(*) from deliveries d where d.rider_id = r.id
               and d.status in ('assigned', 'accepted', 'picked_up'))::int as active_deliveries,
            (select count(*) from deliveries d where d.rider_id = r.id and d.status = 'delivered')::int
@@ -791,6 +804,20 @@ async def hire_rider(rider_id: uuid.UUID, body: ApplicationDecision, admin: Admi
 async def reject_rider(rider_id: uuid.UUID, body: ApplicationDecision, admin: AdminUser, conn: Conn, settings: Cfg):
     """Turn the application down. The note is shown to the applicant."""
     return await update_rider(rider_id, AdminRiderUpdate(status="rejected", review_note=body.note), admin, conn, settings)
+
+
+@router.patch("/riders/{rider_id}/terms", response_model=AdminRider)
+async def rider_terms(rider_id: uuid.UUID, body: s.ApplicationTerms, _: AdminUser, conn: Conn):
+    """Book the interview and record the commission agreed with the rider.
+    Works for applicants and hired riders alike. Sending null clears a
+    value, leaving it out keeps it."""
+    async with conn.transaction():
+        if not await conn.fetchval("select exists (select 1 from riders where id = $1)", rider_id):
+            raise not_found("rider")
+        for col in ("interview_at", "interview_place", "commission_rate"):
+            if col in body.model_fields_set:
+                await conn.execute(f"update riders set {col} = $2 where id = $1", rider_id, getattr(body, col))
+    return dict(await conn.fetchrow(RIDER_SELECT + " where r.id = $1", rider_id))
 
 
 @router.patch("/riders/{rider_id}", response_model=AdminRider)

@@ -12,6 +12,8 @@ import { DemoNotice } from "./ui";
 const steps = ["Your shop", "Your business", "What you sell", "Plan", "Review"];
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE = /^[0-9+() .-]{6,32}$/;
+const ID_NUMBER = /^[A-Za-z0-9 /-]{4,30}$/;
 
 export function VendorApplication({ plans, demo }: { plans: Plan[]; demo: boolean }) {
   const { token, email } = useAuth();
@@ -24,7 +26,7 @@ export function VendorApplication({ plans, demo }: { plans: Plan[]; demo: boolea
   const [error, setError] = useState("");
   const [f, setF] = useState({
     store_name: "", slug: "", tagline: "", country: "", support_email: "",
-    business_type: "individual", legal_name: "", registration_number: "", tax_id: "", website: "", phone: "",
+    business_type: "individual", legal_name: "", registration_number: "", tax_id: "", website: "", phone: "", id_number: "",
     categories: [] as string[], description: "", monthly_orders: "0-50", wholesale: false,
     plan_code: initialPlan, agree: false,
   });
@@ -52,6 +54,8 @@ export function VendorApplication({ plans, demo }: { plans: Plan[]; demo: boolea
         country: f.country,
         support_email: supportEmail.trim(),
         plan_code: f.plan_code,
+        phone: f.phone.trim(),
+        id_number: f.id_number.trim(),
         business: {
           legal_name: f.business_type === "individual" && !f.legal_name.trim() ? f.store_name.trim() : f.legal_name.trim(),
           registration_number: opt(f.registration_number),
@@ -81,7 +85,7 @@ export function VendorApplication({ plans, demo }: { plans: Plan[]; demo: boolea
 
   const canNext = [
     f.store_name.trim().length >= 2 && SLUG.test(f.slug) && f.slug.length >= 3 && /^[A-Z]{2}$/.test(f.country) && EMAIL.test(supportEmail),
-    (f.business_type === "individual" || f.legal_name.trim().length >= 2) && (!f.website.trim() || /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(f.website.trim())),
+    (f.business_type === "individual" || f.legal_name.trim().length >= 2) && PHONE.test(f.phone.trim()) && ID_NUMBER.test(f.id_number.trim()) && (!f.website.trim() || /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(f.website.trim())),
     f.categories.length > 0 && f.description.trim().length >= 30,
     Boolean(f.plan_code),
     f.agree,
@@ -152,8 +156,13 @@ export function VendorApplication({ plans, demo }: { plans: Plan[]; demo: boolea
               <label className="block"><span className="label">Registration number (optional)</span><input className="field mt-1 tabular-nums" maxLength={120} value={f.registration_number} onChange={(e) => set("registration_number", e.target.value)} /></label>
               <label className="block"><span className="label">Tax ID (optional)</span><input className="field mt-1 tabular-nums" maxLength={120} value={f.tax_id} onChange={(e) => set("tax_id", e.target.value)} /></label>
               <label className="block"><span className="label">Website (optional)</span><input className="field mt-1" maxLength={200} inputMode="url" value={f.website} onChange={(e) => set("website", e.target.value)} placeholder="yourshop.com" /></label>
-              <label className="block"><span className="label">Business phone (optional)</span><input className="field mt-1" type="tel" maxLength={32} value={f.phone} onChange={(e) => set("phone", e.target.value.replace(/[^0-9 +().-]/g, ""))} /></label>
             </div>
+            <fieldset className="grid gap-4 sm:grid-cols-2">
+              <legend className="label mb-2">How the market team reaches you</legend>
+              <label className="block"><span className="label">Phone number</span><input required className="field mt-1" type="tel" autoComplete="tel" minLength={6} maxLength={32} value={f.phone} onChange={(e) => set("phone", e.target.value.replace(/[^0-9 +().-]/g, ""))} /></label>
+              <label className="block"><span className="label">National ID or passport number</span><input required className="field mt-1 tabular-nums" autoComplete="off" minLength={4} maxLength={30} value={f.id_number} onChange={(e) => set("id_number", e.target.value.toUpperCase().replace(/[^A-Z0-9 /-]/g, ""))} /></label>
+              <p className="text-[13px] text-maxcontrast sm:col-span-2">Email: <strong className="break-all">{email ?? "the one you log in with"}</strong>. We use these to book your interview.</p>
+            </fieldset>
             <p className="text-[12px] text-maxcontrast">Only the review team sees these. We ask so buyers know there&apos;s a real business behind each stall.</p>
           </>
         )}

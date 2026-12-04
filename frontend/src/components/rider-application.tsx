@@ -5,16 +5,17 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { AUTH_ENABLED, STORE_NAME } from "@/lib/config";
 import { supabase } from "@/lib/supabase/client";
+import { interviewWhen } from "./application-terms";
 import { AlertCircle, CheckCircle, Info } from "./icons";
 
 type Vehicle = "on_foot" | "bicycle" | "motorbike" | "car" | "van";
 const vehicles: Array<[Vehicle, string]> = [["on_foot", "On foot"], ["bicycle", "Bicycle"], ["motorbike", "Motorbike"], ["car", "Car"], ["van", "Van"]];
 
-type Details = { full_name: string; phone: string; city: string; vehicle: Vehicle; licence_number: string };
+type Details = { full_name: string; phone: string; id_number: string; city: string; vehicle: Vehicle; licence_number: string };
 type Done = "sent" | "confirm" | "saved" | "pending" | "hired" | "rejected" | "paused";
 
 const DONE: Record<Done, { title: string; body: string; ok: boolean }> = {
-  sent: { ok: true, title: "Application sent", body: "We go through rider applications every weekday, usually with a short call and a look at your documents. You can log in as soon as you're hired." },
+  sent: { ok: true, title: "Application sent", body: "The market team goes through rider applications every weekday and will get in touch to book an interview, where you agree your commission. You can log in as soon as you're hired." },
   confirm: { ok: true, title: "Check your email", body: "We've sent you a link to confirm your email address. Opening it sends your application to the market team. If you already shop with us, log in first and then open this page again to apply with that account." },
   saved: { ok: true, title: "Nearly there", body: "Your account is set up but the application didn't reach the team just now. Log in once and we'll send it for you." },
   pending: { ok: true, title: "Your application is with the team", body: "Nothing more to do for now. You'll be able to use the rider app as soon as the market team hires you." },
@@ -39,13 +40,15 @@ function statusToDone(s: string | null | undefined): Done | null {
 export function RiderApplication() {
   const { ready, token } = useAuth();
   const signedIn = !!token;
-  const [f, setF] = useState<Details>({ full_name: "", phone: "", city: "", vehicle: "motorbike", licence_number: "" });
+  const [f, setF] = useState<Details>({ full_name: "", phone: "", id_number: "", city: "", vehicle: "motorbike", licence_number: "" });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [consent, setConsent] = useState(false);
   const needsLicence = f.vehicle === "motorbike" || f.vehicle === "car" || f.vehicle === "van";
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
+  // "Tue 12 Jan, 10:30 · Market office", once the team has booked the interview.
+  const [interview, setInterview] = useState<string | null>(null);
   // The token whose earlier application has been looked up; until it matches, show a short wait.
   const [checkedFor, setCheckedFor] = useState<string | null>(null);
   const checking = AUTH_ENABLED && (!ready || (!!token && checkedFor !== token));
@@ -57,7 +60,11 @@ export function RiderApplication() {
     let alive = true;
     api
       .riderStatus(token)
-      .then((r) => alive && setDone(statusToDone(r.status)))
+      .then((r) => {
+        if (!alive) return;
+        setDone(statusToDone(r.status));
+        if (r.interview_at) setInterview(`${interviewWhen(r.interview_at)}${r.interview_place ? ` · ${r.interview_place}` : ""}`);
+      })
       .catch(() => {})
       .finally(() => alive && setCheckedFor(token));
     return () => {
@@ -68,6 +75,7 @@ export function RiderApplication() {
   const body = () => ({
     full_name: f.full_name.trim().slice(0, 120),
     phone: f.phone.trim().slice(0, 32),
+    id_number: f.id_number.trim().slice(0, 30),
     city: f.city.trim().slice(0, 120),
     vehicle: f.vehicle,
     licence_number: needsLicence ? f.licence_number.trim().slice(0, 40) || null : null,
@@ -122,6 +130,9 @@ export function RiderApplication() {
         <Icon size={48} className={`mx-auto ${d.ok ? "text-primary-element" : "text-text-error"}`} />
         <h1 className="heading mt-3 text-[20px]">{d.title}</h1>
         <p className="mt-2 text-[14px] text-maxcontrast">{d.body}</p>
+        {done === "pending" && (
+          <p className="mt-3 text-[14px]">{interview ? <>Your interview: <strong>{interview}</strong></> : "The team will be in touch to book your interview."}</p>
+        )}
         <div className="mt-5">
           {done === "hired" ? (
             <Link href="/rider" className="btn btn-primary btn-wide">Open the rider app</Link>
@@ -176,6 +187,11 @@ export function RiderApplication() {
               <input required maxLength={120} autoComplete="address-level2" className="field mt-1" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} />
             </label>
           </div>
+          <label className="block">
+            <span className="label">National ID or passport number</span>
+            <input required minLength={4} maxLength={30} autoComplete="off" className="field mt-1 tabular-nums" value={f.id_number} onChange={(e) => setF({ ...f, id_number: e.target.value.toUpperCase().replace(/[^A-Z0-9 /-]/g, "") })} />
+            <span className="mt-1 block text-[13px] text-maxcontrast">Only the market team sees it. Bring the same ID to your interview.</span>
+          </label>
           <fieldset>
             <legend className="label mb-2">How you&apos;ll deliver</legend>
             <div className="flex flex-wrap gap-2 text-[14px]">

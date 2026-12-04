@@ -168,8 +168,13 @@ export function SignupForm() {
       setBusy(false);
       return setMsg({ kind: "error", text: "Couldn't create the account. Check the details and try again." });
     }
+    if (data?.session && !vendor) {
+      // Email confirmation is off on this project: a new shopper goes straight to the shop.
+      const where = await landingFor(sb, data.session, null);
+      if ("go" in where) return router.replace(where.go);
+    }
     if (data?.session) {
-      // Email confirmation is off on this project: close the fresh session and send them to log in.
+      // Vendors log in once more, which takes them on to the stall application.
       await sb.auth.signOut();
       router.replace(loginUrl(`created=1&email=${encodeURIComponent(email.trim())}`));
       return;

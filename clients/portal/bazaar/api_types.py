@@ -95,6 +95,7 @@ class AdminRider(TypedDict):
     city: str
     vehicle: str
     licence_number: str | None
+    id_number: str | None
     status: str
     review_note: str | None
     is_online: bool
@@ -106,6 +107,9 @@ class AdminRider(TypedDict):
     completed_deliveries: int
     created_at: str
     approved_at: str | None
+    interview_at: str | None
+    interview_place: str | None
+    commission_rate: float | None
 
 
 class AdminRiderDetail(TypedDict):
@@ -116,6 +120,7 @@ class AdminRiderDetail(TypedDict):
     city: str
     vehicle: str
     licence_number: str | None
+    id_number: str | None
     status: str
     review_note: str | None
     is_online: bool
@@ -127,6 +132,9 @@ class AdminRiderDetail(TypedDict):
     completed_deliveries: int
     created_at: str
     approved_at: str | None
+    interview_at: str | None
+    interview_place: str | None
+    commission_rate: float | None
     unpaid_earnings_cents: int
     jobs: list["RiderJob"]
 
@@ -167,9 +175,16 @@ class AdminStore(TypedDict):
     product_count: int
     created_at: str
     approved_at: str | None
+    interview_at: str | None
+    interview_place: str | None
+    commission_rate: float | None
+    plan_commission_rate: float
 
 
 class AdminStoreUpdate(TypedDict):
+    interview_at: NotRequired[str | None]
+    interview_place: NotRequired[str | None]
+    commission_rate: NotRequired[float | None]
     status: NotRequired[Literal["active", "suspended", "rejected"] | None]
     plan_code: NotRequired[str | None]
     review_note: NotRequired[str | None]
@@ -181,6 +196,13 @@ class AdminUserUpdate(TypedDict):
 
 class ApplicationDecision(TypedDict):
     note: NotRequired[str | None]
+
+
+class ApplicationTerms(TypedDict):
+    """What the admins agree with an applicant: when and where they meet,"""
+    interview_at: NotRequired[str | None]
+    interview_place: NotRequired[str | None]
+    commission_rate: NotRequired[float | None]
 
 
 class AuditRow(TypedDict):
@@ -1171,6 +1193,7 @@ class ReviewIn(TypedDict):
 class RiderApplicationIn(TypedDict):
     full_name: str
     phone: str
+    id_number: str
     city: str
     vehicle: Literal["bicycle", "motorbike", "car", "van", "on_foot"]
     licence_number: NotRequired[str | None]
@@ -1229,6 +1252,8 @@ class RiderMe(TypedDict):
     currency: str
     ride_status: Literal["offline", "idle", "delivering"]
     rules: "RiderRules"
+    interview_at: NotRequired[str | None]
+    interview_place: NotRequired[str | None]
 
 
 class RiderPayoutOut(TypedDict):
@@ -1354,6 +1379,8 @@ class SellerStore(TypedDict):
     pickup_address: dict[str, Any] | None
     pickup_lat: float | None
     pickup_lng: float | None
+    interview_at: NotRequired[str | None]
+    interview_place: NotRequired[str | None]
 
 
 class SellerVariant(TypedDict):
@@ -1556,6 +1583,8 @@ class Store(TypedDict):
 
 class StoreApplicationIn(TypedDict):
     store_name: str
+    phone: str
+    id_number: str
     slug: NotRequired[str | None]
     tagline: NotRequired[str | None]
     description: NotRequired[str | None]
@@ -1863,6 +1892,7 @@ OPERATIONS = (
     "PATCH /api/v1/admin/plans/{plan_id}",
     "PATCH /api/v1/admin/products/{product_id}",
     "PATCH /api/v1/admin/riders/{rider_id}",
+    "PATCH /api/v1/admin/riders/{rider_id}/terms",
     "PATCH /api/v1/admin/settings",
     "PATCH /api/v1/admin/stores/{store_id}",
     "PATCH /api/v1/admin/users/{user_id}",

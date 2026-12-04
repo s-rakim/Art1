@@ -38,7 +38,9 @@ LIVE = ("assigned", "accepted", "picked_up")
 
 class RiderApplicationIn(s.Strict):
     full_name: s.Name
-    phone: Annotated[str, StringConstraints(min_length=6, max_length=32, pattern=r"^[0-9+() .-]+$")]
+    phone: s.Phone
+    # National ID or passport number. Only the admins see it.
+    id_number: s.IdNumber
     city: s.Name
     vehicle: Literal["bicycle", "motorbike", "car", "van", "on_foot"]
     licence_number: Annotated[str, StringConstraints(max_length=40, pattern=r"^[A-Za-z0-9 /-]*$")] | None = None
@@ -62,6 +64,9 @@ class RiderMe(s.BaseModel):
     currency: str
     ride_status: Literal["offline", "idle", "delivering"]
     rules: "RiderRules"
+    # Set by the admins while the application is under review.
+    interview_at: datetime | None = None
+    interview_place: str | None = None
 
 
 class RiderRules(s.BaseModel):
@@ -251,12 +256,12 @@ async def apply(body: RiderApplicationIn, user: AccountUser, conn: Conn, setting
         if existing and existing != "rejected":
             raise ApiError(409, "already_applied", "You have already applied.")
         await conn.execute(
-            """insert into riders (id, full_name, phone, city, vehicle, licence_number, status)
-               values ($1, $2, $3, $4, $5, $6, 'applicant')
+            """insert into riders (id, full_name, phone, city, vehicle, licence_number, id_number, status)
+               values ($1, $2, $3, $4, $5, $6, $7, 'applicant')
                on conflict (id) do update set full_name = excluded.full_name, phone = excluded.phone,
                    city = excluded.city, vehicle = excluded.vehicle, licence_number = excluded.licence_number,
-                   status = 'applicant', review_note = null""",
-            user.id, body.full_name, body.phone, body.city, body.vehicle, body.licence_number,
+                   id_number = excluded.id_number, status = 'applicant', review_note = null""",
+            user.id, body.full_name, body.phone, body.city, body.vehicle, body.licence_number, body.id_number,
         )
     return await _rider_me(conn, user.id, settings)
 
@@ -287,11 +292,11 @@ async def _rider_me(conn: asyncpg.Connection, rider_id: uuid.UUID, settings: Set
         "select count(*) from deliveries where rider_id = $1 and status in ('accepted', 'picked_up')", rider_id
     )
     ride = "delivering" if busy else "idle" if r["is_online"] else "offline"
-    return {**dict(r), "currency": settings.currency, "ride_status": ride, "rules": await _rules(conn)}
+    return {**dict(r), "currency": settings.currency, "ride_status": ride, "rules": await _rules(conn, rider_id)}
 
 
-async def _rules(conn: asyncpg.Connection) -> dict:
-    return dict(await dispatch.rules(conn))
+async def _rules(conn: asyncpg.Connection, rider_id: uuid.UUID | None = None) -> dict:
+    return dict(await dispatch.rules(conn, rider_id))
 
 
 class RiderCtx:
@@ -671,7 +676,7 @@ async def open_jobs(rider: Rider, conn: Conn, settings: Cfg):
     me = await _rider_me(conn, rider.id, settings)
     if me["ride_status"] == "offline" or me["last_seen_at"] is None:
         return {"items": [], "ride_status": me["ride_status"], "rules": me["rules"]}
-    rules = await dispatch.rules(conn)
+    rules = await dispatch.rules(conn, rider.id)
     items = []
     for j in await conn.fetch(_BOARD, rider.id):
         addr = j["shipping_address"] or {}

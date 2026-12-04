@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { interviewWhen } from "@/components/application-terms";
 import { ErrorLine } from "@/components/dash";
 import { Box, Cash, Chart, Check, Clock, Dashboard, Receipt, Truck } from "@/components/icons";
 import {
@@ -90,7 +91,12 @@ export default function SellerOverview() {
       }
     >
       {store?.status === "pending" && (
-        <p className="note note-warning text-[14px]"><Clock size={18} /><span>Your stall is waiting for approval. Set up your products now; they go live once the market team approves the store.</span></p>
+        <p className="note note-warning text-[14px]"><Clock size={18} /><span>
+          Your stall is waiting for approval. Set up your products now; they go live once the market team approves the store.{" "}
+          {store.interview_at
+            ? <>Your interview is booked for <strong>{interviewWhen(store.interview_at)}{store.interview_place ? `, ${store.interview_place}` : ""}</strong>, where you&apos;ll agree your commission.</>
+            : "The team will be in touch to book an interview and agree your commission."}
+        </span></p>
       )}
       <ErrorLine error={stats.error ?? orders.error} />
 
