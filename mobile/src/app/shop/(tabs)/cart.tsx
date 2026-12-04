@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { api, unwrap } from '@/api/client';
+import { mediaUrl } from '@/lib/media';
 import { shop } from '@/api/market';
 import { money } from '@/lib/format';
 import { useCheckout } from '@/features/customer/checkout-store';
@@ -76,7 +77,7 @@ export default function Cart() {
                 >
                   <Icon name={on ? 'checkbox-marked' : 'checkbox-blank-outline'} tint={on ? color.primary : color.maxContrast} size={26} />
                 </Pressable>
-                <Image source={i.image_url ? { uri: i.image_url } : undefined} style={{ width: 64, height: 64, borderRadius: radius.element, backgroundColor: color.backgroundHover }} />
+                <Image source={mediaUrl(i.image_url) ? { uri: mediaUrl(i.image_url)! } : undefined} style={{ width: 64, height: 64, borderRadius: radius.element, backgroundColor: color.backgroundHover }} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <T lines={2}>{i.title}</T>
                   <T small muted>

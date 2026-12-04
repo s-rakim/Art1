@@ -250,3 +250,25 @@ async def test_vendor_delivery_map(actor, admin):
     assert job["rider_position"]["lat"] == 5.59
     detail = (await seller.get(f"{API}/seller/orders/{so['id']}")).json()
     assert detail["delivery"]["rider_position"]["lng"] == -0.19
+
+
+async def test_lists_skip_items_without_a_photo(actor, admin, client, db):
+    seller = await open_store(actor, admin)
+    shown = await add_product(seller, title="Indigo wrap skirt")
+    bare = await add_product(seller, title="Indigo wrap top", images=[])
+    store = await db.fetchval("select slug from stores where id = $1", seller.store_id)
+
+    listed = {p["id"] for p in (await client.get(f"{API}/products", params={"store": store})).json()["items"]}
+    assert shown["id"] in listed and bare["id"] not in listed
+    found = {p["id"] for p in (await client.get(f"{API}/products", params={"q": "indigo wrap"})).json()["items"]}
+    assert bare["id"] not in found
+    assert all(p["image_url"] for p in (await client.get(f"{API}/products")).json()["items"])
+
+    # The page itself still opens, for old links, orders and the vendor's own preview.
+    assert (await client.get(f"{API}/products/{bare['slug']}")).status_code == 200
+
+    # Once the vendor adds a photo it shows up.
+    r = await seller.patch(f"{API}/seller/products/{bare['id']}", json={"images": [{"url": "https://images.example.com/top.jpg"}]})
+    assert r.status_code == 200, r.text
+    listed = {p["id"] for p in (await client.get(f"{API}/products", params={"store": store})).json()["items"]}
+    assert bare["id"] in listed

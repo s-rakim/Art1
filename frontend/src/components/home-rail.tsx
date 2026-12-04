@@ -21,7 +21,7 @@ function kindOf(p: ProductCard): GarmentKind {
 
 /**
  * Photos that fail to load. The rail uses each photo as its own shape mask, so a broken one would
- * leave an empty hanger; those pieces go back to the drawn garment instead.
+ * leave an empty hanger; those pieces come off the rail.
  */
 function useBrokenImages(urls: string[]) {
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
@@ -44,32 +44,34 @@ function useBrokenImages(urls: string[]) {
 
 /**
  * The home page's clothing rail: real pieces from the market's clothing shops, shown with the
- * shop's own photo. Picking a piece opens it on its stall's page. Pieces without a photo (or
- * whose photo won't load) are drawn in the listing's colour. The hang tag names the shop.
+ * shop's own photo. Picking a piece opens it on its stall's page. Pieces without a photo, or
+ * whose photo won't load, are left off. The hang tag names the shop.
  */
 export function HomeRail({ products }: { products: ProductCard[] }) {
   const router = useRouter();
-  const picked = useMemo(() => products.slice(0, 10), [products]);
-  const photos = useMemo(() => picked.map((p) => safeImageUrl(p.image_url)), [picked]);
-  const broken = useBrokenImages(useMemo(() => photos.filter((u): u is string => !!u), [photos]));
+  // Only pieces with a photo go on the rail; nothing is drawn in their place.
+  const withPhotos = useMemo(
+    () => products.flatMap((p) => { const photo = safeImageUrl(p.image_url); return photo ? [{ p, photo }] : []; }).slice(0, 12),
+    [products],
+  );
+  const broken = useBrokenImages(useMemo(() => withPhotos.map((x) => x.photo), [withPhotos]));
   const items = useMemo<RailGarment[]>(
     () =>
-      picked.map((p, i) => {
+      withPhotos.filter(({ photo }) => !broken.has(photo)).slice(0, 10).map(({ p, photo }) => {
         const color = [p.colors?.[0], p.art?.fg, p.art?.bg].find((c): c is string => !!c && HEX.test(c));
-        const photo = photos[i];
         return {
           id: p.id,
           name: p.title,
           description: `From ${p.store.name}`,
           kind: kindOf(p),
           color,
-          image: photo && !broken.has(photo) ? photo : undefined,
+          image: photo,
           tag: p.store.name.length > 18 ? `${p.store.name.slice(0, 17)}…` : p.store.name,
           details: [p.store.name, ...(p.review_count ? [`★ ${p.rating.toFixed(1)}`] : []), ...(p.sold_count ? [`${p.sold_count.toLocaleString("en-US")} sold`] : [])],
           href: productHref(p),
         };
       }),
-    [picked, photos, broken],
+    [withPhotos, broken],
   );
   if (items.length < 3) return null;
   return (

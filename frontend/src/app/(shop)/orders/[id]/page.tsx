@@ -84,7 +84,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <ul className="divide-y divide-border">
           {order.lines.map((l) => (
             <li key={l.id} className="flex gap-4 py-4">
-              <div className="h-24 w-20 shrink-0 overflow-hidden rounded-element bg-background-dark"><ProductImage src={l.image_url} art={l.art} alt={l.title} /></div>
+              <div className="h-24 w-20 shrink-0 overflow-hidden rounded-element bg-background-dark"><ProductImage src={l.image_url} alt={l.title} /></div>
               <div className="flex-1 text-[14px]">
                 {l.slug ? <Link href={`/p/${l.slug}`} className="font-medium hover:underline">{l.title}</Link> : <span className="font-medium">{l.title}</span>}
                 <p className="text-maxcontrast">{l.variant_label} · Qty {l.quantity}</p>

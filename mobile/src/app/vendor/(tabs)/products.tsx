@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { api, unwrap } from '@/api/client';
+import { mediaUrl } from '@/lib/media';
 import { label, money } from '@/lib/format';
 import { color, radius } from '@/theme';
 import { Badge, Card, Empty, ErrorText, Header, Row, Screen, Skeleton, T } from '@/ui';
@@ -20,7 +21,7 @@ export default function Products() {
         {q.data?.items.map((p) => (
           <Card key={p.id} onPress={() => router.push(`/vendor/product/${p.id}`)} label={p.title}>
             <Row>
-              <Image source={p.image_url ? { uri: p.image_url } : undefined} style={{ width: 56, height: 56, borderRadius: radius.element, backgroundColor: color.backgroundHover }} />
+              <Image source={mediaUrl(p.image_url) ? { uri: mediaUrl(p.image_url)! } : undefined} style={{ width: 56, height: 56, borderRadius: radius.element, backgroundColor: color.backgroundHover }} />
               <View style={{ flex: 1 }}>
                 <T bold lines={1}>
                   {p.title}

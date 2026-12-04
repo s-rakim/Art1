@@ -73,6 +73,11 @@ CARD_SELECT = """
 """
 
 VISIBLE = "p.status = 'active' and s.status = 'active'"
+# Shop lists only show items that have a photo. A listing without one can still be opened
+# from an old link, an order or the cart, but it doesn't appear in grids, search or the rail
+# until its vendor uploads a picture.
+HAS_PHOTO = "exists (select 1 from product_images pi where pi.product_id = p.id)"
+LISTED = f"{VISIBLE} and {HAS_PHOTO}"
 
 
 def card(r: asyncpg.Record | dict, sponsored: bool = False) -> dict:
@@ -99,7 +104,7 @@ async def cards_by_ids(conn: asyncpg.Connection, ids: list[uuid.UUID]) -> list[d
     if not ids:
         return []
     recs = await conn.fetch(
-        CARD_SELECT + f" where p.id = any($1::uuid[]) and {VISIBLE} order by array_position($1::uuid[], p.id)",
+        CARD_SELECT + f" where p.id = any($1::uuid[]) and {LISTED} order by array_position($1::uuid[], p.id)",
         ids,
     )
     return [card(r) for r in recs]
@@ -144,7 +149,7 @@ async def sql_product_search(
 ) -> tuple[list[dict], int]:
     """Postgres only listing. Used when there is no query, and as the fallback
     when the search service is down."""
-    where = [VISIBLE]
+    where = [LISTED]
     args: list[Any] = []
 
     def arg(v) -> str:

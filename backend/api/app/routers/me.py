@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Response
 
 from .. import schemas as s
 from ..auth import HOME, AccountUser, CurrentUser
-from ..common import CARD_SELECT, VISIBLE, Paging, card, paging
+from ..common import CARD_SELECT, LISTED, VISIBLE, Paging, card, paging
 from ..db import get_conn
 from ..errors import ApiError, not_found
 
@@ -127,11 +127,15 @@ async def delete_address(address_id: uuid.UUID, user: CurrentUser, conn: Conn):
 
 @router.get("/wishlist", response_model=s.Page[s.ProductCard])
 async def wishlist(user: CurrentUser, conn: Conn, pg: Annotated[Paging, Depends(paging)]):
-    total = await conn.fetchval("select count(*) from wishlist_items where user_id = $1", user.id)
+    total = await conn.fetchval(
+        f"""select count(*) from wishlist_items w join products p on p.id = w.product_id
+             join stores s on s.id = p.store_id where w.user_id = $1 and {LISTED}""",
+        user.id,
+    )
     recs = await conn.fetch(
         CARD_SELECT
         + f""" join wishlist_items w on w.product_id = p.id and w.user_id = $1
-              where {VISIBLE} order by w.created_at desc limit $2 offset $3""",
+              where {LISTED} order by w.created_at desc limit $2 offset $3""",
         user.id,
         pg.page_size,
         pg.offset,

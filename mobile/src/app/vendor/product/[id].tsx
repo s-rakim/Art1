@@ -1,13 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Platform, View } from 'react-native';
 
 import { api, unwrap, upload } from '@/api/client';
+import { mediaUrl } from '@/lib/media';
 import { money } from '@/lib/format';
 import { color, radius, space } from '@/theme';
-import { Button, Card, ErrorText, H2, Header, IconButton, Notice, Row, Screen, Skeleton, T, confirm } from '@/ui';
+import { Button, Card, ErrorText, Field, H2, Header, IconButton, Notice, Row, Screen, Skeleton, T, confirm } from '@/ui';
+import type { Schemas } from '@/api/client';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_VIDEO_MB = 100;
@@ -20,7 +23,7 @@ async function formFile(asset: ImagePicker.ImagePickerAsset, fallbackType: strin
   return { name, part: { uri: asset.uri, name, type } };
 }
 
-/** Photos and the one video for a product. Uploads go straight to the API, which checks type and size again. */
+/** The vendor's own listing: title and description, photos, and the one video. Uploads go straight to the API, which checks type and size again. */
 export default function ProductMedia() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useQuery({ queryKey: ['seller', 'product', id], queryFn: () => unwrap(api.GET('/api/v1/seller/products/{product_id}', { params: { path: { product_id: id } } })) });
@@ -74,11 +77,14 @@ export default function ProductMedia() {
         {err ? <ErrorText>{err.message}</ErrorText> : null}
         {p ? (
           <>
+            {/* Keyed so the form starts over from what's saved whenever the listing reloads. */}
+            <Wording key={`${p.title}\n${p.description}`} p={p} onSaved={() => q.refetch()} />
             <H2>Photos ({p.images.length}/12)</H2>
+            {p.images.length === 0 ? <Notice tone="warning" text="Shoppers can't find this item in the shop until it has at least one photo." /> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
               {p.images.map((im) => (
                 <View key={im.id}>
-                  <Image source={{ uri: im.url }} style={{ width: 100, height: 100, borderRadius: radius.element, backgroundColor: color.backgroundHover }} accessibilityLabel={im.alt ?? 'Product photo'} />
+                  <Image source={{ uri: mediaUrl(im.url) ?? undefined }} style={{ width: 100, height: 100, borderRadius: radius.element, backgroundColor: color.backgroundHover }} accessibilityLabel={im.alt ?? 'Product photo'} />
                   <View style={{ position: 'absolute', top: 0, right: 0 }}>
                     <IconButton
                       icon="close-circle"
@@ -107,6 +113,28 @@ export default function ProductMedia() {
           </>
         ) : null}
       </Screen>
+    </View>
+  );
+}
+
+/** Title and description, written by the vendor. Shoppers read it on the item page, right above the reviews. */
+function Wording({ p, onSaved }: { p: Schemas['SellerProduct']; onSaved: () => void }) {
+  const [title, setTitle] = useState(p.title);
+  const [description, setDescription] = useState(p.description ?? '');
+  const dirty = title.trim() !== p.title || description.trim() !== (p.description ?? '').trim();
+  const save = useMutation({
+    mutationFn: () =>
+      unwrap(api.PATCH('/api/v1/seller/products/{product_id}', { params: { path: { product_id: p.id } }, body: { title: title.trim(), description: description.trim() } })),
+    onSuccess: onSaved,
+  });
+  return (
+    <View style={{ gap: space.s }}>
+      <H2>Title and description</H2>
+      <Field label="Title" value={title} onChangeText={setTitle} maxLength={200} />
+      <Field label="Description" value={description} onChangeText={setDescription} multiline maxLength={20000} hint="Materials, fit, care, what's in the box. Shoppers see this above the reviews." />
+      {save.error ? <ErrorText>{save.error.message}</ErrorText> : null}
+      {save.isSuccess && !dirty ? <Notice tone="success" icon="check" text="Saved. Shoppers see it straight away." /> : null}
+      <Button title="Save wording" onPress={() => save.mutate()} loading={save.isPending} disabled={!dirty || title.trim().length < 2 || description.trim().length < 30} />
     </View>
   );
 }

@@ -10,6 +10,7 @@ import { Breadcrumbs, SectionHead, Stars } from "@/components/ui";
 import { api, EMPTY_SITE } from "@/lib/api";
 import { compact, money, pct, shortDate } from "@/lib/format";
 import { safeImageUrl } from "@/lib/safe";
+import { withPhoto } from "@/lib/photos";
 import type { Product } from "@/lib/types";
 
 /**
@@ -29,7 +30,8 @@ export async function ProductView({ product, inStore = false }: { product: Produ
   const cat = categories.find((c) => c.slug === product.category_slug);
   const breakdown = product.rating_breakdown;
   const totalRatings = breakdown ? Object.values(breakdown).reduce((a, b) => a + b, 0) : 0;
-  const gallery = product.images.length ? product.images : [null, null, null];
+  // Photos come from the vendor. With none uploaded yet the page shows one empty frame, no drawing.
+  const gallery: Array<string | null> = product.images.length ? product.images : [null];
   const delivery = product.delivery_days;
   const videoUrl = product.video ? safeImageUrl(product.video.url) : null;
   const video = product.video && videoUrl ? { ...product.video, url: videoUrl } : null;
@@ -50,11 +52,7 @@ export async function ProductView({ product, inStore = false }: { product: Produ
           {gallery.slice(0, 4).map((src, i) => (
             <Fragment key={i}>
               <div className={`overflow-hidden rounded-container bg-background-dark ${i === 0 ? "col-span-2 aspect-[5/4]" : "aspect-square"}`}>
-                <ProductImage
-                  src={src}
-                  art={product.art && (i === 0 ? product.art : { ...product.art, bg: ["#e5ddd0", "#dcd6c7", "#d8ddd4"][i % 3], fg: product.colors?.[i % (product.colors.length || 1)] ?? product.art.fg })}
-                  alt={product.image_alts?.[i] || `${product.title}, view ${i + 1}`}
-                />
+                <ProductImage src={src} alt={product.image_alts?.[i] || `${product.title}, view ${i + 1}`} />
               </div>
               {i === 0 && video && (
                 <figure className="col-span-2">
@@ -123,29 +121,15 @@ export async function ProductView({ product, inStore = false }: { product: Produ
         </div>
       </div>
 
-      {/* Details */}
-      <section className="mt-12 grid gap-8 md:grid-cols-[1.25fr_1fr]">
-        <div>
-          <h2 className="heading mb-2 text-[20px]">About this item</h2>
-          <p className="whitespace-pre-line text-[15px] leading-relaxed text-maxcontrast">{product.description}</p>
-        </div>
-        {product.specs && (
-          <div>
-            <h2 className="heading mb-2 text-[20px]">Details</h2>
-            <dl className="divide-y divide-border text-[15px]">
-              {Object.entries(product.specs).map(([k, v]) => (
-                <div key={k} className="grid grid-cols-[140px_1fr] gap-4 py-2.5">
-                  <dt className="text-maxcontrast">{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        )}
+      {/* About: the vendor's own description, then the reviews right under it. */}
+      <section className="mt-12 max-w-3xl">
+        <h2 className="heading mb-2 text-[20px]">About this item</h2>
+        <p className="whitespace-pre-line text-[15px] leading-relaxed text-maxcontrast">{product.description}</p>
+        <p className="mt-2 text-[13px] text-maxcontrast">Photos and description by {product.store.name}.</p>
       </section>
 
       {/* Reviews */}
-      <section id="reviews" className="mt-12 scroll-mt-16">
+      <section id="reviews" className="mt-8 scroll-mt-16">
         <SectionHead title={`Reviews (${product.review_count.toLocaleString("en-US")})`} />
         <div className="grid gap-10 md:grid-cols-[280px_1fr]">
           <div>
@@ -184,11 +168,25 @@ export async function ProductView({ product, inStore = false }: { product: Produ
         </div>
       </section>
 
-      {more.items.filter((p) => p.id !== product.id).length > 0 && (
+      {product.specs && (
+        <section className="mt-12 max-w-3xl">
+          <h2 className="heading mb-2 text-[20px]">Details</h2>
+          <dl className="divide-y divide-border text-[15px]">
+            {Object.entries(product.specs).map(([k, v]) => (
+              <div key={k} className="grid grid-cols-[140px_1fr] gap-4 py-2.5">
+                <dt className="text-maxcontrast">{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {withPhoto(more.items).filter((p) => p.id !== product.id).length > 0 && (
         <section className="mt-12">
           <SectionHead kicker="Same stall" title={`More from ${product.store.name}`} href={`/s/${product.store.slug}`} />
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {more.items.filter((p) => p.id !== product.id).slice(0, 4).map((p) => <ProductCard key={p.id} p={p} />)}
+            {withPhoto(more.items).filter((p) => p.id !== product.id).slice(0, 4).map((p) => <ProductCard key={p.id} p={p} />)}
           </div>
         </section>
       )}
@@ -196,7 +194,7 @@ export async function ProductView({ product, inStore = false }: { product: Produ
       <section className="mt-12">
         <SectionHead kicker="Other stalls" title="Similar items" href={`/c/${product.category_slug}`} />
         <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-          {similar.items.filter((p) => p.id !== product.id && p.store.slug !== product.store.slug).slice(0, 5).map((p) => <ProductCard key={p.id} p={p} />)}
+          {withPhoto(similar.items).filter((p) => p.id !== product.id && p.store.slug !== product.store.slug).slice(0, 5).map((p) => <ProductCard key={p.id} p={p} />)}
         </div>
       </section>
     </div>

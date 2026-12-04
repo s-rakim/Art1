@@ -39,7 +39,8 @@ select p.id::text, p.slug, p.title, coalesce(p.brand, ''), left(p.description, 2
   join stores s on s.id = p.store_id
   left join tree t on t.id = p.category_id
  where p.status = 'active' and s.status = 'active'
-   and exists (select 1 from product_variants v where v.product_id = p.id and v.is_active)`
+   and exists (select 1 from product_variants v where v.product_id = p.id and v.is_active)
+   and exists (select 1 from product_images i where i.product_id = p.id)`
 
 func NewLoader(pool *pgxpool.Pool, dsn string) *Loader {
 	l := &Loader{pool: pool, dsn: dsn, dirty: make(chan struct{}, 1)}

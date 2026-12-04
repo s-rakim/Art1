@@ -28,9 +28,9 @@ export function Widget({ title, icon, more, children }: { title: string; icon: R
 export function ProductItem({ p, note }: { p: ProductCard; note?: string }) {
   const off = p.compare_at_cents && p.compare_at_cents > p.price_cents ? Math.round((1 - p.price_cents / p.compare_at_cents) * 100) : 0;
   return (
-    <Link href={productHref(p)} className="widget-item">
+    <Link href={productHref(p)} className="photo-tile widget-item">
       <span className="h-[52px] w-[52px] shrink-0 overflow-hidden rounded-element bg-background-dark">
-        <ProductImage src={p.image_url} art={p.art} alt="" />
+        <ProductImage src={p.image_url} alt="" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{p.title}</span>

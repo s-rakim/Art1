@@ -23,7 +23,8 @@ export const color = {
   primaryElementText: '#ffffff',
   primaryElementLight: '#e6f0f5',
   primaryElementLightText: '#00293f',
-  backgroundPlain: '#00679e',
+  /** Plain navy behind the header band and the sign-in screen, same as the web. */
+  backgroundPlain: '#0b2545',
 
   error: '#ffe7e7',
   errorText: '#8a0000',
