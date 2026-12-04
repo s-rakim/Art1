@@ -228,6 +228,9 @@ export type SellerProfile = {
     pickup: (LatLng & { label?: string | null; city?: string | null }) | null;
     support_email?: string | null;
     review_note?: string | null;
+    /** Booked by the market team while the stall application is under review. */
+    interview_at?: string | null;
+    interview_place?: string | null;
   };
   plan: Plan | null;
   subscription?: { status: string; current_period_end: string; cancel_at_period_end: boolean } | null;
@@ -335,6 +338,13 @@ export type Rider = {
   rules?: RiderRules | null;
   /** Vendor view: this rider's latest jobs for the store. */
   jobs?: { delivery_id: string; order_number: string; status: string; assigned_at: string; delivered_at: string | null }[];
+} & ApplicationTerms;
+
+/** What the admins agree with an applicant: the interview, and the commission they work on (null = the default rate). */
+export type ApplicationTerms = {
+  interview_at?: string | null;
+  interview_place?: string | null;
+  commission_rate?: number | null;
 };
 
 export type DeliveryStatus = "awaiting_rider" | "assigned" | "accepted" | "declined" | "picked_up" | "delivered" | "failed" | "canceled";
@@ -467,7 +477,9 @@ export type AdminStore = {
   product_count: number;
   created_at: string;
   approved_at?: string | null;
-};
+  /** The rate on the store's plan, which applies while no rate has been agreed. */
+  plan_commission_rate?: number;
+} & ApplicationTerms;
 
 export type AdminOrder = {
   id: string;

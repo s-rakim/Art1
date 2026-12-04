@@ -1,17 +1,22 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { Linking, View } from 'react-native';
 
 import { api, ApiError, unwrap } from '@/api/client';
 import { useAuth } from '@/lib/auth';
-import { Guard } from '@/lib/guard';
+import { config } from '@/lib/config';
 import { label } from '@/lib/format';
-import { color, space } from '@/theme';
-import { Badge, Button, Card, ErrorText, Field, H2, Header, Notice, Screen, Segmented, Skeleton, T, confirm } from '@/ui';
+import { Guard } from '@/lib/guard';
+import { color } from '@/theme';
+import { Badge, Button, Card, H2, Header, Notice, Screen, Skeleton, T, confirm } from '@/ui';
 
-type Vehicle = 'motorbike' | 'bicycle' | 'car' | 'van' | 'on_foot';
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** Rider hiring form, then a waiting room until an admin decides. */
+/**
+ * Where a rider applicant waits. Applications are made on the website, not
+ * in the app; this screen only shows how the application stands and, once the
+ * team has booked it, when and where the interview is.
+ */
 export default function Apply() {
   return (
     <Guard area="applicant">
@@ -33,23 +38,20 @@ function ApplyInner() {
       }
     },
   });
-  const [form, setForm] = useState({ full_name: me?.full_name ?? '', phone: '', city: '', licence_number: '' });
-  const [vehicle, setVehicle] = useState<Vehicle>('motorbike');
-  const submit = useMutation({
-    mutationFn: () =>
-      unwrap(api.POST('/api/v1/rider/applications', { body: { ...form, vehicle, licence_number: form.licence_number || null } })),
-    onSuccess: () => {
-      app.refetch();
-      refetchMe();
-    },
-  });
-  const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const status = app.data?.status;
+  const interview = app.data?.interview_at ? `${when(app.data.interview_at)}${app.data.interview_place ? `, ${app.data.interview_place}` : ''}` : null;
+  const openWebsite = () => Linking.openURL(`${config.apiUrl}/rider/apply`);
 
   return (
     <View style={{ flex: 1, backgroundColor: color.mainBackground }}>
       <Header title="Ride with The Bazaar" subtitle={me?.email ?? undefined} />
-      <Screen refreshing={app.isRefetching} onRefresh={() => { app.refetch(); refetchMe(); }}>
+      <Screen
+        refreshing={app.isRefetching}
+        onRefresh={() => {
+          app.refetch();
+          refetchMe();
+        }}
+      >
         {app.isLoading ? <Skeleton rows={3} /> : null}
         {status && status !== 'rejected' ? (
           <Card>
@@ -57,7 +59,9 @@ function ApplyInner() {
             <H2>{status === 'applicant' ? 'Thanks, we have your application' : 'Your account'}</H2>
             <T muted>
               {status === 'applicant'
-                ? 'The team reviews new riders and will get in touch. Pull down to check again.'
+                ? interview
+                  ? `Your interview with the market team is booked for ${interview}. That's where you agree your commission. Pull down to check again.`
+                  : 'The market team will get in touch to book an interview, where you agree your commission. Pull down to check again.'
                 : status === 'suspended'
                   ? `Your rider account is paused.${app.data?.review_note ? ` Note: ${app.data.review_note}` : ''}`
                   : 'You are hired. Pull down to open the rider app.'}
@@ -65,29 +69,14 @@ function ApplyInner() {
           </Card>
         ) : null}
         {!app.isLoading && (!status || status === 'rejected') ? (
-          <View style={{ gap: space.m }}>
-            {status === 'rejected' ? <Notice tone="warning" text={`Your last application wasn't accepted.${app.data?.review_note ? ` ${app.data.review_note}` : ''} You can apply again.`} /> : null}
-            <Field label="Full name" value={form.full_name} onChangeText={set('full_name')} autoComplete="name" />
-            <Field label="Phone" value={form.phone} onChangeText={set('phone')} keyboardType="phone-pad" autoComplete="tel" placeholder="07…" />
-            <Field label="Town or city" value={form.city} onChangeText={set('city')} />
-            <T bold small>
-              How do you ride?
-            </T>
-            <Segmented<Vehicle>
-              value={vehicle}
-              onChange={setVehicle}
-              options={[
-                { value: 'motorbike', label: 'Motorbike' },
-                { value: 'bicycle', label: 'Bicycle' },
-                { value: 'car', label: 'Car' },
-                { value: 'van', label: 'Van' },
-                { value: 'on_foot', label: 'On foot' },
-              ]}
-            />
-            <Field label="Licence number (if you drive)" value={form.licence_number} onChangeText={set('licence_number')} autoCapitalize="characters" />
-            {submit.error ? <ErrorText>{submit.error.message}</ErrorText> : null}
-            <Button title="Send application" onPress={() => submit.mutate()} loading={submit.isPending} disabled={!form.full_name || !form.phone || !form.city} />
-          </View>
+          <Card>
+            {status === 'rejected' ? (
+              <Notice tone="warning" text={`Your last application wasn't accepted.${app.data?.review_note ? ` ${app.data.review_note}` : ''} You can apply again on the website.`} />
+            ) : (
+              <T muted>Rider applications are made on our website. Fill in the form there, and once the team has interviewed and hired you, sign in here to start riding.</T>
+            )}
+            <Button title="Apply on the website" icon="open-in-new" onPress={openWebsite} />
+          </Card>
         ) : null}
         <Button title="Sign out" variant="ghost" onPress={async () => (await confirm('Sign out?', 'You can sign back in any time.', 'Sign out')) && signOut()} />
       </Screen>

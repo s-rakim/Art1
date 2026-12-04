@@ -27,7 +27,7 @@ Each folder has its own README with more detail on working on that part.
 
 ## How the site works
 
-**Accounts.** Everyone signs in on the same page with their email and password, and `GET /api/v1/me` tells the client which kind of account it is and where to send it. Shoppers sign up and start shopping. Riders sign up through their own link, fill in a hiring form, and get no access until an admin hires them. Vendors apply for a stall and get their back office once an admin approves the store. Admins can't sign up at all: the first one is made from the server.
+**Accounts.** Everyone signs in on the same page with their email and password, in the web app or the phone app, and `GET /api/v1/me` tells the client which kind of account it is and where to send it. Shoppers sign up (on the site or in the app) and land straight on the shop. Vendors and riders apply on the website only, from the Apply section at the bottom of every page; the phone app sends them there. Each application goes to the admins, who book an interview (Admin > Stores or Admin > Riders), agree a commission rate with the applicant, and then approve the stall or hire the rider. Until then a rider applicant has no access and a vendor's stall stays in review. The agreed rate replaces the plan's commission for that store, or the default rider commission for that rider; leave it empty to keep the default. Admins can't sign up at all: the first one is made from the server.
 
 **Prices.** Nothing in the code or in `.env` fixes a price. Shipping, tax, the rider's fee and commission, stall rent, placements and the payout interval are all set by an admin in the console. Would-be vendors see the admin's contact details instead of a rent figure.
 

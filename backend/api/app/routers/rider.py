@@ -61,6 +61,9 @@ class RiderMe(s.BaseModel):
     currency: str
     ride_status: Literal["offline", "idle", "delivering"]
     rules: "RiderRules"
+    # Set by the admins while the application is under review.
+    interview_at: datetime | None = None
+    interview_place: str | None = None
 
 
 class RiderRules(s.BaseModel):
@@ -274,11 +277,11 @@ async def _rider_me(conn: asyncpg.Connection, rider_id: uuid.UUID, settings: Set
         "select count(*) from deliveries where rider_id = $1 and status in ('accepted', 'picked_up')", rider_id
     )
     ride = "delivering" if busy else "idle" if r["is_online"] else "offline"
-    return {**dict(r), "currency": settings.currency, "ride_status": ride, "rules": await _rules(conn)}
+    return {**dict(r), "currency": settings.currency, "ride_status": ride, "rules": await _rules(conn, rider_id)}
 
 
-async def _rules(conn: asyncpg.Connection) -> dict:
-    return dict(await dispatch.rules(conn))
+async def _rules(conn: asyncpg.Connection, rider_id: uuid.UUID | None = None) -> dict:
+    return dict(await dispatch.rules(conn, rider_id))
 
 
 class RiderCtx:
@@ -658,7 +661,7 @@ async def open_jobs(rider: Rider, conn: Conn, settings: Cfg):
     me = await _rider_me(conn, rider.id, settings)
     if me["ride_status"] == "offline" or me["last_seen_at"] is None:
         return {"items": [], "ride_status": me["ride_status"], "rules": me["rules"]}
-    rules = await dispatch.rules(conn)
+    rules = await dispatch.rules(conn, rider.id)
     items = []
     for j in await conn.fetch(_BOARD, rider.id):
         addr = j["shipping_address"] or {}

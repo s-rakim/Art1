@@ -562,6 +562,9 @@ class SellerStore(Store):
     pickup_address: dict[str, Any] | None
     pickup_lat: float | None
     pickup_lng: float | None
+    # Booked by the admins while the stall application is under review.
+    interview_at: datetime | None = None
+    interview_place: str | None = None
 
 
 class SellerMe(BaseModel):
@@ -977,9 +980,22 @@ class AdminStore(BaseModel):
     product_count: int
     created_at: datetime
     approved_at: datetime | None
+    interview_at: datetime | None
+    interview_place: str | None
+    # The rate agreed with this vendor; null means the plan's rate applies.
+    commission_rate: float | None
+    plan_commission_rate: float
 
 
-class AdminStoreUpdate(Strict):
+class ApplicationTerms(Strict):
+    """What the admins agree with an applicant: when and where they meet,
+    and the commission rate the applicant works on."""
+    interview_at: datetime | None = None
+    interview_place: Annotated[str, StringConstraints(max_length=200), AfterValidator(_clean_text)] | None = None
+    commission_rate: Annotated[float, Field(ge=0, lt=1)] | None = None
+
+
+class AdminStoreUpdate(ApplicationTerms):
     status: Literal["active", "suspended", "rejected"] | None = None
     plan_code: Annotated[str, StringConstraints(max_length=40)] | None = None
     review_note: MediumText | None = None

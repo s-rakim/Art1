@@ -6276,6 +6276,60 @@
         }
       }
     },
+    "/api/v1/admin/riders/{rider_id}/terms": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Rider Terms",
+        "description": "Book the interview and record the commission agreed with the rider.\nWorks for applicants and hired riders alike. Sending null clears a\nvalue, leaving it out keeps it.",
+        "operationId": "rider_terms_api_v1_admin_riders__rider_id__terms_patch",
+        "parameters": [
+          {
+            "name": "rider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rider Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationTerms"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRider"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/deliveries": {
       "get": {
         "tags": [
@@ -7892,6 +7946,40 @@
               }
             ],
             "title": "Approved At"
+          },
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
           }
         },
         "type": "object",
@@ -7913,7 +8001,10 @@
           "active_deliveries",
           "completed_deliveries",
           "created_at",
-          "approved_at"
+          "approved_at",
+          "interview_at",
+          "interview_place",
+          "commission_rate"
         ],
         "title": "AdminRider"
       },
@@ -8051,6 +8142,40 @@
             ],
             "title": "Approved At"
           },
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
           "unpaid_earnings_cents": {
             "type": "integer",
             "title": "Unpaid Earnings Cents"
@@ -8083,6 +8208,9 @@
           "completed_deliveries",
           "created_at",
           "approved_at",
+          "interview_at",
+          "interview_place",
+          "commission_rate",
           "unpaid_earnings_cents",
           "jobs"
         ],
@@ -8289,6 +8417,44 @@
               }
             ],
             "title": "Approved At"
+          },
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
+          "plan_commission_rate": {
+            "type": "number",
+            "title": "Plan Commission Rate"
           }
         },
         "type": "object",
@@ -8305,12 +8471,53 @@
           "review_note",
           "product_count",
           "created_at",
-          "approved_at"
+          "approved_at",
+          "interview_at",
+          "interview_place",
+          "commission_rate",
+          "plan_commission_rate"
         ],
         "title": "AdminStore"
       },
       "AdminStoreUpdate": {
         "properties": {
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
           "status": {
             "anyOf": [
               {
@@ -8393,6 +8600,51 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ApplicationDecision"
+      },
+      "ApplicationTerms": {
+        "properties": {
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ApplicationTerms",
+        "description": "What the admins agree with an applicant: when and where they meet,\nand the commission rate the applicant works on."
       },
       "AuditRow": {
         "properties": {
@@ -14766,6 +15018,29 @@
           },
           "rules": {
             "$ref": "#/components/schemas/RiderRules"
+          },
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
           }
         },
         "type": "object",
@@ -15483,6 +15758,29 @@
               }
             ],
             "title": "Pickup Lng"
+          },
+          "interview_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview At"
+          },
+          "interview_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Place"
           }
         },
         "type": "object",

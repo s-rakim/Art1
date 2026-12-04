@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
+import { TermsModal, TermsSummary } from "@/components/application-terms";
 import { ErrorLine, PageTitle } from "@/components/dash";
 import { DeliveryMap, type MapPin } from "@/components/delivery-map";
 import { LiveDot } from "@/components/live-refresh";
@@ -16,6 +17,10 @@ type Next = "active" | "suspended" | "rejected";
 export default function AdminRiders() {
   const crew = useApi((t) => api.adminRiders(t));
   const apps = useApi((t) => api.adminRiderApplications(t));
+  const settings = useApi((t) => api.adminSettings(t));
+  const defaultRate = settings.data?.rider_commission_rate ?? null;
+  // The interview and commission window; hire means saving it also hires the rider.
+  const [terms, setTerms] = useState<{ rider: Rider; hire: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [asking, setAsking] = useState<{ rider: Rider; status: Next } | null>(null);
@@ -45,6 +50,23 @@ export default function AdminRiders() {
       if (status === "active" && r.status === "applicant") setMsg({ ok: true, text: `${r.full_name} is hired and can go on shift now.` });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof ApiError ? e.message : "Update failed." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveTerms(r: Rider, hire: boolean, body: Parameters<typeof api.adminRiderTerms>[2]) {
+    setBusy(r.id);
+    setMsg(null);
+    try {
+      await api.adminRiderTerms(crew.token, r.id, body);
+      if (hire) await api.adminUpdateRider(crew.token, r.id, "active");
+      crew.reload();
+      apps.reload();
+      setTerms(null);
+      setMsg({ ok: true, text: hire ? `${r.full_name} is hired and can go on shift now.` : `Saved the interview and terms for ${r.full_name}.` });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof ApiError ? e.message : "Couldn't save that." });
     } finally {
       setBusy(null);
     }
@@ -84,7 +106,7 @@ export default function AdminRiders() {
         <h2 id="apps-h" className="heading mb-1 flex items-center gap-2 text-[18px]">
           Rider applications {applicants.length > 0 && <span className="counter counter-highlighted">{applicants.length}</span>}
         </h2>
-        <p className="mb-3 text-[14px] text-maxcontrast">People who filled in the hiring form. Nobody can log in as a rider until you hire them here.</p>
+        <p className="mb-3 text-[14px] text-maxcontrast">People who filled in the hiring form on the website. Book an interview, agree their commission, then hire them. Nobody can log in as a rider until you do.</p>
         {applicants.length === 0 && apps.data && <p className="rounded-container border border-dashed border-border-dark px-4 py-6 text-center text-[14px] text-maxcontrast">No applications waiting. New ones appear here as soon as they&apos;re sent.</p>}
         {applicants.length > 0 && (
           <ul className="grid gap-3 md:grid-cols-2">
@@ -98,9 +120,11 @@ export default function AdminRiders() {
                   {r.email && <><dt className="text-maxcontrast">Email</dt><dd className="break-all">{r.email}</dd></>}
                   {r.licence_number && <><dt className="text-maxcontrast">Licence</dt><dd className="tabular-nums">{r.licence_number}</dd></>}
                   <dt className="text-maxcontrast">Applied</dt><dd>{shortDate(r.applied_at)}</dd>
+                  <TermsSummary terms={r} defaultRate={defaultRate} />
                 </dl>
-                <div className="mt-3 flex gap-2">
-                  <button disabled={busy === r.id} onClick={() => setStatus(r, "active")} className="btn btn-primary btn-sm">Hire</button>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button disabled={busy === r.id} onClick={() => setTerms({ rider: r, hire: false })} className="btn btn-secondary btn-sm">{r.interview_at ? "Change interview or terms" : "Book interview"}</button>
+                  <button disabled={busy === r.id} onClick={() => setTerms({ rider: r, hire: true })} className="btn btn-primary btn-sm">Hire</button>
                   <button disabled={busy === r.id} onClick={() => { setAsking({ rider: r, status: "rejected" }); setNote(""); }} className="btn btn-tertiary btn-sm">Turn down</button>
                 </div>
               </li>
@@ -122,6 +146,9 @@ export default function AdminRiders() {
               actions={(r) => (
                 <>
                   {r.status === "active" && <button disabled={busy === r.id} onClick={() => settle(r)} className="btn btn-secondary btn-sm">Mark paid</button>}
+                  <button disabled={busy === r.id} onClick={() => setTerms({ rider: r, hire: false })} className="btn btn-tertiary btn-sm">
+                    {r.commission_rate != null ? `${+(r.commission_rate * 100).toFixed(2)}% commission` : "Commission"}
+                  </button>
                   {r.status === "active" ? (
                     <button disabled={busy === r.id} onClick={() => { setAsking({ rider: r, status: "suspended" }); setNote(""); }} className="btn btn-tertiary btn-sm text-text-error">Suspend</button>
                   ) : (
@@ -134,6 +161,18 @@ export default function AdminRiders() {
         </div>
       </section>
       <p className="mt-2 text-[12px] text-maxcontrast">&ldquo;Mark paid&rdquo; records that you&apos;ve paid a rider everything they&apos;re owed, outside the app.</p>
+
+      <TermsModal
+        key={terms ? `${terms.rider.id}-${terms.hire}` : "none"}
+        open={!!terms}
+        name={terms?.rider.full_name ?? ""}
+        terms={terms?.rider ?? {}}
+        defaultRate={defaultRate}
+        approveLabel={terms?.hire ? "Hire" : undefined}
+        busy={!!terms && busy === terms.rider.id}
+        onClose={() => setTerms(null)}
+        onSave={(t) => terms && saveTerms(terms.rider, terms.hire, t)}
+      />
 
       <Modal
         open={!!asking}
