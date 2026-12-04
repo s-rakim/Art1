@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/glass-dashboard";
 import { Door, Lock, Message, Phone, Search } from "@/components/icons";
 import { StatusTag } from "@/components/status-tag";
@@ -132,9 +132,10 @@ function PaymentStep({ d, token, pay, check, onCheck }: {
   const [asked, setAsked] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  // What this parcel costs. paid_cents covers the whole order, so it isn't subtracted here:
-  // with several shops on one order it can include another parcel's payment.
+  // What's still to collect for this parcel. One payment can cover every shop on the order,
+  // so the whole order's balance is shown too when it's more than this parcel's.
   const due = check?.due_cents ?? d.amount_due_cents ?? 0;
+  const orderDue = check?.order_due_cents ?? null;
 
   async function find(term: string) {
     if (term.length < 3) return setMsg("Type at least 3 characters of the code or the name.");
@@ -158,7 +159,7 @@ function PaymentStep({ d, token, pay, check, onCheck }: {
       onCheck(next);
       setAsked(null);
       setQ("");
-      if (!next.payment_confirmed) setMsg(`Counted ${money(m.amount_cents, m.currency)}. That isn't the whole ${money(next.due_cents, next.currency)} yet: find the rest of the payment.`);
+      if (!next.payment_confirmed) setMsg(`Counted ${money(m.amount_cents, m.currency)}. ${money(next.due_cents, next.currency)} is still to collect for this parcel: find the rest of the payment.`);
     } catch (err) {
       setMsg(why(err, "That didn't save. Check your signal and try again."));
       if (asked) api.riderPayment(token, d.id, asked).then(onCheck, () => {});
@@ -174,6 +175,11 @@ function PaymentStep({ d, token, pay, check, onCheck }: {
         Ask the customer to pay <b>{money(due)}</b> <PayWhere pay={pay} order={d.order_number} />. Then type the
         transaction code from their message, or the name it was paid from.
       </p>
+      {orderDue !== null && orderDue > due && (
+        <p className="mt-1 text-[13px] text-maxcontrast">
+          The whole order still owes {money(orderDue)} across its shops. If they pay it all at once, that one payment covers the other parcels too.
+        </p>
+      )}
       {pay?.instructions && <p className="mt-1 text-[13px] text-maxcontrast">{pay.instructions}</p>}
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); find(q.trim()); }} className="mt-3 flex gap-2" role="search">
         <label className="min-w-0 flex-1">
@@ -247,6 +253,16 @@ export function StopCard({ d, n, token, here, onShift, pay, onSaved, onDone }: {
   const [failing, setFailing] = useState(false);
   const [note, setNote] = useState("");
 
+  // At the door, ask what's been paid towards this parcel straight away: another stop on the
+  // same order may already have collected part of it, and the run itself doesn't say how much.
+  const unpaid = d.status === "arrived" && !d.payment_confirmed;
+  useEffect(() => {
+    if (!unpaid) return;
+    let live = true;
+    api.riderPayment(token, d.id, "").then((c) => { if (live) setCheck(c); }, () => {});
+    return () => { live = false; };
+  }, [unpaid, token, d.id, d.amount_due_cents]);
+
   const due = check?.due_cents ?? d.amount_due_cents ?? 0;
   const paidCents = check?.paid_cents ?? 0;
   const paid = check?.payment_confirmed ?? d.payment_confirmed ?? false;
@@ -314,8 +330,8 @@ export function StopCard({ d, n, token, here, onShift, pay, onSaved, onDone }: {
       )}
 
       <div className="flex flex-wrap items-center gap-2 px-4 pb-3 text-[13px]">
-        {due > 0 ? <span>Customer pays <b>{money(due)}</b> on arrival</span> : <span>Nothing to collect</span>}
-        {paid ? <Badge state="good">Paid</Badge> : paidCents > 0 && paidCents < due ? <Badge state="wait">{money(paidCents)} of {money(due)} paid</Badge> : due > 0 && <Badge state="wait">Not paid yet</Badge>}
+        {due > 0 ? <span>{paidCents > 0 ? "Still to collect" : "Customer pays"} <b>{money(due)}</b> on arrival</span> : <span>Nothing to collect</span>}
+        {paid ? <Badge state="good">Paid</Badge> : paidCents > 0 && due > 0 ? <Badge state="wait">{money(paidCents)} paid, {money(due)} to go</Badge> : due > 0 && <Badge state="wait">Not paid yet</Badge>}
       </div>
 
       {d.status === "arrived" && !paid && <PaymentStep d={d} token={token} pay={pay} check={check} onCheck={(c) => { setCheck(c); if (c.payment_confirmed) onSaved(); }} />}

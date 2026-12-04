@@ -4,6 +4,8 @@ events, nearest-rider dispatch and who may see which rider."""
 import asyncio
 import io
 import json
+import os
+import subprocess
 import uuid
 
 import asyncpg
@@ -22,7 +24,7 @@ async def run_sweep(app):
 from app.realtime import Hub, can_watch, personal_topics
 
 import jwt as pyjwt
-from conftest import (ADDRESS, API, JWT_SECRET, Actor, add_product, hire_rider, make_token, open_store,
+from conftest import (ADDRESS, API, JWT_SECRET, ROOT, Actor, add_product, hire_rider, make_token, open_store,
                       till_message)
 
 # Far from the Accra fixtures the other tests use, so riders they leave on
@@ -875,3 +877,29 @@ def test_service_headers_handle_both_key_styles():
                                        "apikey": "eyJhbGciOiJIUzI1NiJ9.e30.sig"}
     new = Settings(**base, supabase_service_role_key="sb_secret_abc")
     assert service_headers(new) == {"apikey": "sb_secret_abc"}
+
+
+def test_migrate_puts_plans_in_the_site_currency(database):
+    """A KES site gets KES stall plans and slots, so vendors' products and
+    the M-Pesa payments for them are in the same currency. A bad CURRENCY
+    stops the migration instead of reaching the SQL."""
+    def migrate(currency):
+        return subprocess.run([str(ROOT / "scripts" / "migrate.sh")], capture_output=True, text=True,  # noqa: S603
+                              env={**os.environ, "DATABASE_URL": database, "CURRENCY": currency})
+
+    def currencies():
+        out = subprocess.run(  # noqa: S603
+            ["psql", database, "-tAX", "-c",  # noqa: S607
+             "select string_agg(distinct currency, ',') from (select currency from store_plans "
+             "union all select currency from placement_slots) x"],
+            capture_output=True, text=True, check=True)
+        return out.stdout.strip()
+
+    try:
+        assert migrate("KES").returncode == 0
+        assert currencies() == "KES"
+    finally:
+        assert migrate("USD").returncode == 0
+    assert currencies() == "USD"
+    bad = migrate("KES'; drop table orders; --")
+    assert bad.returncode != 0 and "three letter code" in bad.stderr

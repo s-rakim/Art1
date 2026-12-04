@@ -17599,9 +17599,15 @@ namespace Bazaar.Api
     public partial class PaymentCheck
     {
 
+        /// <summary>
+        /// Still to collect for this parcel.
+        /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("due_cents")]
         public int Due_cents { get; set; } = default!;
 
+        /// <summary>
+        /// Paid towards this parcel.
+        /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("paid_cents")]
         public int Paid_cents { get; set; } = default!;
 
@@ -17610,6 +17616,18 @@ namespace Bazaar.Api
 
         [System.Text.Json.Serialization.JsonPropertyName("currency")]
         public string Currency { get; set; } = default!;
+
+        /// <summary>
+        /// Paid towards the whole order, all stores.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("order_paid_cents")]
+        public int Order_paid_cents { get; set; } = default!;
+
+        /// <summary>
+        /// Still owed on the whole order, all stores.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("order_due_cents")]
+        public int Order_due_cents { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("matches")]
         public System.Collections.Generic.ICollection<PaymentMatch>? Matches { get; set; } = default!;
@@ -20907,6 +20925,12 @@ namespace Bazaar.Api
 
         [System.Runtime.Serialization.EnumMember(Value = @"payment_receipts")]
         Payment_receipts = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"payouts")]
+        Payouts = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"app_settings")]
+        App_settings = 3,
 
     }
 

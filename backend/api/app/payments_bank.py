@@ -291,20 +291,36 @@ async def store_order_dues(conn: asyncpg.Connection, order_id: uuid.UUID) -> lis
 
 
 async def payment_state(conn: asyncpg.Connection, order_id: uuid.UUID, store_order_id: uuid.UUID | None) -> dict:
+    """What has been paid and what is still due, for one store's parcel or,
+    without a store order, the whole order.
+
+    For a parcel the figures are the parcel's own: money is credited to
+    parcels in full, one at a time (see apply_receipt), so a parcel that is
+    paid shows its whole due as paid, and an unpaid one is credited whatever
+    is left over after the paid ones. due_cents is then what the rider still
+    has to collect for this parcel. order_paid_cents and order_due_cents are
+    always the whole order's."""
     paid = await conn.fetchval(
         "select coalesce(sum(amount_cents), 0) from payment_receipts where order_id = $1 and status = 'confirmed'",
         order_id,
     )
     o = await conn.fetchrow("select total_cents, currency from orders where id = $1", order_id)
     dues = await store_order_dues(conn, order_id)
+    order_due = max(sum(d["due"] for d in dues) - paid, 0) if dues else max(o["total_cents"] - paid, 0)
     if store_order_id is not None:
         mine = next((d for d in dues if d["id"] == store_order_id), None)
-        confirmed = bool(mine and mine["paid"])
-        due = 0 if confirmed else (mine["due"] if mine else 0)
+        if mine is None:
+            part_paid, due, confirmed = 0, 0, False
+        elif mine["paid"]:
+            part_paid, due, confirmed = mine["due"], 0, True
+        else:
+            spare = max(paid - sum(d["due"] for d in dues if d["paid"]), 0)
+            part_paid = min(spare, mine["due"])
+            due, confirmed = mine["due"] - part_paid, False
     else:
-        confirmed = all(d["paid"] for d in dues)
-        due = max(o["total_cents"] - paid, 0)
-    return {"due_cents": due, "paid_cents": paid, "payment_confirmed": confirmed, "currency": o["currency"]}
+        part_paid, due, confirmed = paid, order_due, all(d["paid"] for d in dues)
+    return {"due_cents": due, "paid_cents": part_paid, "payment_confirmed": confirmed, "currency": o["currency"],
+            "order_paid_cents": paid, "order_due_cents": order_due}
 
 
 async def apply_receipt(

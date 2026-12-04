@@ -181,14 +181,21 @@ function PaymentBox({ d, due, confirmed, onConfirmed }: { d: RiderDelivery; due:
       {check ? (
         <View style={{ gap: space.s }}>
           <T small muted>
-            Paid so far {money(check.paid_cents, check.currency)} of {money(check.due_cents, check.currency)}
+            {check.paid_cents > 0
+              ? `${money(check.paid_cents, check.currency)} paid towards this parcel, ${money(check.due_cents, check.currency)} still to collect`
+              : `${money(check.due_cents, check.currency)} to collect for this parcel`}
           </T>
+          {check.order_due_cents > check.due_cents ? (
+            <T small muted>
+              The whole order still owes {money(check.order_due_cents, check.currency)} across its shops. One payment for all of it covers the other parcels too.
+            </T>
+          ) : null}
           {check.matches.length === 0 ? <T>No matching payment yet.</T> : null}
           {check.matches.map((m) => (
             <Card key={m.receipt_id} style={{ backgroundColor: m.used ? color.backgroundHover : color.mainBackground }}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <T bold>{money(m.amount_cents, m.currency ?? undefined)}</T>
-                {m.used ? <Badge tone="error" text="Already used" /> : m.enough ? <Badge tone="success" text="Covers the order" /> : <Badge tone="warning" text="Part payment" />}
+                {m.used ? <Badge tone="error" text="Already used" /> : m.enough ? <Badge tone="success" text="Covers this parcel" /> : <Badge tone="warning" text="Part payment" />}
               </Row>
               <T small muted>
                 {m.payer_name ?? 'Unknown payer'} · {m.code} · {timeAgo(m.received_at)}

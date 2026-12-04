@@ -1,7 +1,7 @@
 {% load bazaar %}
 {% if error %}<p class="small note note-warning">{{ error }}</p>
 {% elif check %}
-  <p class="small">Due {{ check.due_cents|money:check.currency }} · paid so far {{ check.paid_cents|money:check.currency }}{% if check.payment_confirmed %} · <span class="chip chip-success">Paid in full</span>{% endif %}</p>
+  <p class="small">Still to collect for this parcel {{ check.due_cents|money:check.currency }} · paid towards it {{ check.paid_cents|money:check.currency }}{% if check.order_due_cents > check.due_cents %} · the whole order owes {{ check.order_due_cents|money:check.currency }}{% endif %}{% if check.payment_confirmed %} · <span class="chip chip-success">Paid in full</span>{% endif %}</p>
   {% for m in check.matches %}
   <div class="card panel-pad row-between">
     <div class="small"><strong>{{ m.payer_name|default:"Unknown payer" }}</strong> · {{ m.amount_cents|money:m.currency }}<br><span class="muted">{{ m.code }} · {{ m.received_at|when }}</span></div>

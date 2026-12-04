@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 import asyncpg
 from fastapi import APIRouter, Depends, Query, Response
 
+from .. import payments_bank as bank
 from .. import schemas as s
 from ..auth import AdminUser
 from ..common import Paging, paging
@@ -176,9 +177,12 @@ async def update_site_settings(body: SiteSettingsUpdate, admin: AdminUser, conn:
     cols = [k for k in SiteSettingsUpdate.model_fields if k in data]
     if cols:
         sets = ", ".join(f"{c} = ${i + 2}" for i, c in enumerate(cols))
-        await conn.execute(
-            f"update app_settings set {sets}, updated_at = now(), updated_by = $1", admin.id, *[data[c] for c in cols]
-        )
+        async with conn.transaction():
+            await bank.set_actor(conn, admin.id)
+            await conn.execute(
+                f"update app_settings set {sets}, updated_at = now(), updated_by = $1", admin.id,
+                *[data[c] for c in cols],
+            )
     return _site(await conn.fetchrow(_SETTINGS_SELECT), settings)
 
 
@@ -654,8 +658,9 @@ _PAYOUT_FLOW = {"requested": {"approved", "rejected"}, "approved": {"paid", "rej
 
 
 @router.patch("/payouts/{payout_id}", response_model=s.Message)
-async def update_payout(payout_id: uuid.UUID, body: s.AdminPayoutUpdate, _: AdminUser, conn: Conn):
+async def update_payout(payout_id: uuid.UUID, body: s.AdminPayoutUpdate, user: AdminUser, conn: Conn):
     async with conn.transaction():
+        await bank.set_actor(conn, user.id)
         p = await conn.fetchrow("select * from payouts where id = $1 for update", payout_id)
         if p is None:
             raise not_found("payout")

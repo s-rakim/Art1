@@ -60,7 +60,8 @@ with p(store_slug, category, slug, title, brand, descr, price, compare_at, tags)
    'Hand dyed indigo cotton, 45 by 45 cm, hidden zip.', 1500, null, array['cushion','indigo'])
 )
 insert into products (store_id, category_id, slug, title, description, brand, status, tags, currency)
-select s.id, c.id, p.slug, p.title, p.descr, p.brand, 'active', p.tags, 'USD'
+select s.id, c.id, p.slug, p.title, p.descr, p.brand, 'active', p.tags,
+       (select currency from store_plans where id = s.plan_id)
   from p join stores s on s.slug = p.store_slug left join categories c on c.slug = p.category
 on conflict (slug) do nothing;
 

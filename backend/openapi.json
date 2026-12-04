@@ -6994,7 +6994,9 @@
                 {
                   "enum": [
                     "sheet_entries",
-                    "payment_receipts"
+                    "payment_receipts",
+                    "payouts",
+                    "app_settings"
                   ],
                   "type": "string"
                 },
@@ -12309,11 +12311,13 @@
         "properties": {
           "due_cents": {
             "type": "integer",
-            "title": "Due Cents"
+            "title": "Due Cents",
+            "description": "Still to collect for this parcel."
           },
           "paid_cents": {
             "type": "integer",
-            "title": "Paid Cents"
+            "title": "Paid Cents",
+            "description": "Paid towards this parcel."
           },
           "payment_confirmed": {
             "type": "boolean",
@@ -12322,6 +12326,16 @@
           "currency": {
             "type": "string",
             "title": "Currency"
+          },
+          "order_paid_cents": {
+            "type": "integer",
+            "title": "Order Paid Cents",
+            "description": "Paid towards the whole order, all stores."
+          },
+          "order_due_cents": {
+            "type": "integer",
+            "title": "Order Due Cents",
+            "description": "Still owed on the whole order, all stores."
           },
           "matches": {
             "items": {
@@ -12337,7 +12351,9 @@
           "due_cents",
           "paid_cents",
           "payment_confirmed",
-          "currency"
+          "currency",
+          "order_paid_cents",
+          "order_due_cents"
         ],
         "title": "PaymentCheck"
       },
