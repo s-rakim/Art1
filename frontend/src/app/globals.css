@@ -44,8 +44,8 @@
   --color-primary-element-light-hover: #dbe4e9;
   --color-primary-element-light-text: #00293f;
 
-  /* The plain background behind the header and around the body container. */
-  --color-background-plain: #00679e;
+  /* The plain navy behind the header and around the body container. */
+  --color-background-plain: #0b2545;
   --color-background-plain-text: #ffffff;
 
   --color-error: #ffe7e7;
@@ -153,7 +153,7 @@
 
 @layer base {
   html {
-    --wallpaper: url("/img/background.webp");
+    --wallpaper: none;
     background: var(--color-background-plain);
     color: var(--color-main-text);
     -webkit-font-smoothing: antialiased;
@@ -164,16 +164,13 @@
     line-height: 1.5;
     min-height: 100dvh;
   }
-  /* Nextcloud's default wallpaper ("Fluid"), pinned behind everything. */
+  /* A plain navy backdrop pinned behind everything. */
   body::before {
     content: "";
     position: fixed;
     inset: 0;
     z-index: -1;
     background: var(--color-background-plain) var(--wallpaper) center / cover no-repeat;
-  }
-  @media (prefers-color-scheme: dark) {
-    html { --wallpaper: url("/img/background-dark.webp"); }
   }
   ::selection {
     background: color-mix(in srgb, var(--color-primary-element) 25%, transparent);
@@ -448,6 +445,9 @@
     /* iOS ignores fixed backgrounds; the top strip of the image is a flat blue anyway. */
     .wallpaper { background-attachment: scroll; background-position: center top; }
   }
+
+  /* A shop tile whose photo is missing or won't load drops out of the list (see ProductImage). */
+  .photo-tile:has([data-photo-missing]) { display: none; }
 
   /* NcDashboardWidget: a 320px panel floating on the wallpaper. */
   .widget {

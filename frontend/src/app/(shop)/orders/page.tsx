@@ -39,7 +39,7 @@ export default async function OrdersPage() {
                     <div className="flex -space-x-3">
                       {o.lines.slice(0, 4).map((l) => (
                         <div key={l.id} className="h-16 w-14 overflow-hidden rounded-element border-2 border-main-background bg-background-hover">
-                          <ProductImage src={l.image_url} art={l.art} alt={l.title} />
+                          <ProductImage src={l.image_url} alt={l.title} />
                         </div>
                       ))}
                     </div>

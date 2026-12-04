@@ -6,6 +6,7 @@ import { Avatar, ProductItem, Widget } from "@/components/widget";
 import { api } from "@/lib/api";
 import { STORE_NAME } from "@/lib/config";
 import { compact } from "@/lib/format";
+import { withPhoto } from "@/lib/photos";
 import type { ProductCard as Card, Store as StoreT } from "@/lib/types";
 
 export default async function Home() {
@@ -22,7 +23,7 @@ export default async function Home() {
   const lists = [women, men].map((r) => (r?.items ?? []).filter(notShoe));
   const clothes = Array.from({ length: Math.max(0, ...lists.map((l) => l.length)) }, (_, i) => lists.map((l) => l[i]))
     .flat()
-    .filter((p): p is Card => !!p);
+    .filter((p): p is Card => !!p && !!p.image_url);
   const roots = categories.filter((c) => !c.parent_id);
   const active = stores.items.slice(0, 8);
   const shelves = await rentedShelves(active);
@@ -37,11 +38,11 @@ export default async function Home() {
 
       <div className="mx-auto flex max-w-[1800px] flex-wrap items-stretch justify-center gap-4 py-2 sm:gap-8">
         <Widget title="Today's deals" icon={<Fire size={26} />} more={{ href: "/deals", label: "More deals" }}>
-          {deals.items.slice(0, 5).map((p) => <ProductItem key={p.id} p={p} />)}
+          {withPhoto(deals.items).slice(0, 5).map((p) => <ProductItem key={p.id} p={p} />)}
         </Widget>
 
         <Widget title="New in" icon={<Sparkle size={26} />} more={{ href: "/search?sort=newest", label: "Everything new" }}>
-          {fresh.items.slice(0, 5).map((p) => <ProductItem key={p.id} p={p} />)}
+          {withPhoto(fresh.items).slice(0, 5).map((p) => <ProductItem key={p.id} p={p} />)}
         </Widget>
 
         <Widget title="Shops" icon={<Store size={26} />} more={{ href: "/stores", label: "All stores" }}>
@@ -80,7 +81,7 @@ export default async function Home() {
               <span className="chip mr-1">Sponsored</span>
               {headline ?? s.tagline}
             </p>
-            {items.slice(0, 4).map((p) => <ProductItem key={p.id} p={p} note={p.review_count ? `★ ${p.rating.toFixed(1)} · ${compact(p.sold_count)} sold` : undefined} />)}
+            {withPhoto(items).slice(0, 4).map((p) => <ProductItem key={p.id} p={p} note={p.review_count ? `★ ${p.rating.toFixed(1)} · ${compact(p.sold_count)} sold` : undefined} />)}
           </Widget>
         ))}
 

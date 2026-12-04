@@ -5,7 +5,6 @@ import { GuestFrame } from "@/components/guest-frame";
 import { CartDrawer } from "@/components/cart-drawer";
 import { api, EMPTY_SITE } from "@/lib/api";
 import { SiteProvider } from "@/components/site-context";
-import { SiteBackground } from "@/components/site-background";
 import { STORE_NAME } from "@/lib/config";
 
 export const metadata: Metadata = {
@@ -25,7 +24,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body>
-        <SiteBackground />
         <a href="#main" className="sr-only rounded-element focus:not-sr-only focus:fixed focus:top-1.5 focus:left-1.5 focus:z-[60] focus:bg-main-background focus:px-3 focus:py-2 focus:text-main-text">
           Skip to content
         </a>

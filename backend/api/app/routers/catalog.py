@@ -10,6 +10,7 @@ from .. import schemas as s
 from ..auth import CurrentUser
 from ..common import (
     CARD_SELECT,
+    LISTED,
     VISIBLE,
     Paging,
     card,
@@ -133,7 +134,7 @@ async def suggest(
     recs = await conn.fetch(
         f"""
         select p.title, p.slug from products p join stores s on s.id = p.store_id
-         where {VISIBLE} and (p.title ilike $1 || '%' or p.title % $2)
+         where {LISTED} and (p.title ilike $1 || '%' or p.title % $2)
          order by similarity(p.title, $2) desc, p.sold_count desc
          limit $3
         """,

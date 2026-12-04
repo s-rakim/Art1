@@ -56,7 +56,7 @@ export function CartDrawer() {
                 {lines.map((l) => (
                   <li key={l.id} className={`flex gap-3 py-4 ${unticked.includes(l.id) ? "opacity-60" : ""}`}>
                     <Link href={`/p/${l.slug}`} className="rounded-element h-24 w-20 shrink-0 overflow-hidden bg-background-hover">
-                      <ProductImage src={l.image_url} art={l.art} alt={l.title} />
+                      <ProductImage src={l.image_url} alt={l.title} />
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col">
                       <p className="label truncate">{l.store_name}</p>

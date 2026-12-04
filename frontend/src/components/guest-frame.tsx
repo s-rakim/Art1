@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { STORE_NAME } from "@/lib/config";
-import { WallpaperCredit } from "./footer";
 
 /** Nextcloud's guest pages (login, errors, maintenance): a single white box centred on the wallpaper, with the logo on top. */
 export function GuestFrame({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
@@ -15,7 +14,6 @@ export function GuestFrame({ children, wide = false }: { children: ReactNode; wi
       </main>
       <div className="mt-auto pt-10 text-center [text-shadow:0_1px_3px_rgb(0_0_0/0.45)]">
         <p className="text-[13px]">Independent shops, one checkout.</p>
-        <p className="mt-1 text-[12px]"><WallpaperCredit /></p>
       </div>
     </div>
   );

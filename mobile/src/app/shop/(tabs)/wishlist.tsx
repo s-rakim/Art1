@@ -4,6 +4,7 @@ import { useWindowDimensions, View } from 'react-native';
 
 import { api, unwrap } from '@/api/client';
 import { ProductTile } from '@/features/customer/ProductTile';
+import { withPhoto } from '@/lib/media';
 import { color, space } from '@/theme';
 import { Button, Empty, ErrorText, Header, Screen, Skeleton } from '@/ui';
 
@@ -23,9 +24,9 @@ export default function Wishlist() {
       <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
         {q.isLoading ? <Skeleton rows={2} height={180} /> : null}
         {q.error ? <ErrorText>{q.error.message}</ErrorText> : null}
-        {q.data?.items.length === 0 ? <Empty icon="heart-outline" title="Nothing saved yet" body="Tap Wishlist on any product to keep it here." action={{ title: 'Browse the shop', onPress: () => router.push('/shop') }} /> : null}
+        {q.data && withPhoto(q.data.items).length === 0 ? <Empty icon="heart-outline" title="Nothing saved yet" body="Tap Wishlist on any product to keep it here." action={{ title: 'Browse the shop', onPress: () => router.push('/shop') }} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
-          {q.data?.items.map((p) => (
+          {withPhoto(q.data?.items).map((p) => (
             <View key={p.id} style={{ gap: space.xs }}>
               <ProductTile p={p} width={tile} />
               <Button title="Remove" variant="ghost" compact onPress={() => remove.mutate(p.id)} />

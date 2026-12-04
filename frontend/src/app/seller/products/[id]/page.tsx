@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorLine, PageTitle } from "@/components/dash";
-import { ArrowLeft, ArrowRight, Delete, ImageIcon, Swap, Video } from "@/components/icons";
+import { ArrowLeft, ArrowRight, Delete, ImageIcon, Pencil, Swap, Video } from "@/components/icons";
 import { StatusTag } from "@/components/status-tag";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FileDropzone, UploadProgress } from "@/components/ui/file-dropzone";
@@ -71,6 +71,7 @@ export default function EditProduct() {
       <ErrorLine error={error ?? msg} />
       {product && (
         <div className="space-y-6">
+          <Words product={product} token={token} onChange={setData} />
           <Photos product={product} token={token} onChange={setData} />
           <VideoSection product={product} token={token} onChange={setData} />
           <Stock product={product} token={token} onChange={setData} />
@@ -94,6 +95,49 @@ function Section({ title, note, icon, children }: { title: string; note?: string
       </div>
       {children}
     </section>
+  );
+}
+
+// ---------- title and description ----------
+
+/** The vendor writes and keeps their own listing copy; shoppers see it above the reviews. */
+function Words({ product, token, onChange }: SectionProps) {
+  const [title, setTitle] = useState(product.title);
+  const [description, setDescription] = useState(product.description ?? "");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const dirty = title.trim() !== product.title || description.trim() !== (product.description ?? "").trim();
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    try {
+      const body = { title: title.trim(), description: description.trim() };
+      await api.updateProduct(token, product.id, body);
+      onChange({ ...product, ...body });
+      setNote("Saved. Shoppers see the new wording straight away.");
+    } catch (err) {
+      setError(errText(err, "Couldn't save the wording."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title="Title and description" note="Shoppers read this on the item page, right above the reviews." icon={<Pencil size={22} />}>
+      <form onSubmit={save} className="space-y-3">
+        <label className="block"><span className="label">Title</span><input required minLength={2} maxLength={200} className="field mt-1" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label className="block"><span className="label">Description</span><textarea required minLength={30} maxLength={20000} rows={6} className="field mt-1" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Materials, fit, care, what's in the box. Plain text only." /></label>
+        <div className="flex flex-wrap items-center gap-3">
+          <button disabled={busy || !dirty} className="btn btn-primary btn-sm">{busy ? "Saving…" : "Save wording"}</button>
+          {note && <span role="status" className="text-[13px] text-text-success">{note}</span>}
+        </div>
+        <ErrorLine error={error} />
+      </form>
+    </Section>
   );
 }
 

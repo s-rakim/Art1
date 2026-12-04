@@ -1,5 +1,4 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Image } from 'expo-image';
 import type { ComponentProps, ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -29,19 +28,14 @@ export function Icon({ name, size = 22, tint = color.mainText }: { name: IconNam
   return <MaterialCommunityIcons name={name} size={size} color={tint} accessibilityElementsHidden importantForAccessibility="no" />;
 }
 
-const wallpaper = require('../../assets/images/wallpaper.webp');
-
 /**
- * The top band: Nextcloud's blue wallpaper with the logo and a greeting.
+ * The top band: plain navy with the logo and a greeting.
  * Screens sit on white below it, like Nextcloud's body container.
  */
 export function Header({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[s.header, { paddingTop: insets.top + space.s }]}>
-      <Image source={wallpaper} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
-      {/* The wallpaper has bright patches; a light shade keeps white text readable everywhere on it. */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,41,63,0.28)' }]} />
       <View style={s.headerRow}>
         <Logo size={30} />
         <View style={{ flex: 1 }}>

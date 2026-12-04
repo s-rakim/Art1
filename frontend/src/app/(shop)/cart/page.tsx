@@ -78,7 +78,7 @@ export default function CartPage() {
                         <li key={l.id} className={`flex gap-4 p-4 ${on ? "" : "opacity-60"}`}>
                           <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-primary-element" checked={on} onChange={(e) => tick([l.id], e.target.checked)} aria-label={`Buy ${l.title}, ${l.variant_label}`} />
                           <Link href={`/p/${l.slug}`} className="rounded-element h-32 w-24 shrink-0 overflow-hidden bg-background-hover">
-                            <ProductImage src={l.image_url} art={l.art} alt={l.title} />
+                            <ProductImage src={l.image_url} alt={l.title} />
                           </Link>
                           <div className="flex min-w-0 flex-1 flex-col">
                             <div className="flex justify-between gap-4">

@@ -96,50 +96,55 @@ const storeSeeds: Array<Omit<Store, "rating" | "product_count" | "id">> = [
   { slug: "harbor-menswear", name: "Harbor Menswear", verified: true, plan: "shopfront", tagline: "Workwear for people who don't work outside", description: "Chore coats, heavy tees and waxed jackets from a mill town in Lancashire.", banner_color: "#25324a", accent_color: "#e9e2cf", country: "United Kingdom", joined_at: "2023-07-19", response_rate: 0.93, on_time_rate: 0.96, follower_count: 12700, status: "active" },
 ];
 
-type Template = { title: string; shape: ArtShape; cat: string; store: string; base: number; sizes?: string[]; colors: Array<[string, string]> };
+type Template = { title: string; photo: string; shape: ArtShape; cat: string; store: string; base: number; sizes?: string[]; colors: Array<[string, string]> };
 
 const apparel = ["XS", "S", "M", "L", "XL"];
 const shoeSizes = ["6", "7", "8", "9", "10", "11"];
 
 const templates: Template[] = [
-  { title: "Linen slip dress", shape: "dress", cat: "dresses", store: "northline-studio", base: 6800, sizes: apparel, colors: [["Sand", "#d9c7a6"], ["Ink", "#22252b"], ["Moss", "#5b6b45"]] },
-  { title: "Tiered poplin midi dress", shape: "dress", cat: "dresses", store: "northline-studio", base: 7400, sizes: apparel, colors: [["Chalk", "#efeadf"], ["Rust", "#b4532a"]] },
-  { title: "Ribbed tank, pack of two", shape: "tee", cat: "tops", store: "northline-studio", base: 2400, sizes: apparel, colors: [["White", "#f4f1ea"], ["Black", "#1b1b1b"], ["Clay", "#c07a5a"]] },
-  { title: "Boxy organic cotton tee", shape: "tee", cat: "tops", store: "northline-studio", base: 2900, sizes: apparel, colors: [["Bone", "#e9e3d5"], ["Navy", "#1d2a44"]] },
-  { title: "Wrap satin dress", shape: "dress", cat: "dresses", store: "northline-studio", base: 8900, sizes: apparel, colors: [["Emerald", "#1d5c48"], ["Wine", "#5c1d2b"]] },
-  { title: "Heavyweight pocket tee", shape: "tee", cat: "men", store: "harbor-menswear", base: 3200, sizes: apparel, colors: [["Oat", "#d8ccb2"], ["Forest", "#26402f"], ["Black", "#191919"]] },
-  { title: "Canvas chore coat", shape: "jacket", cat: "outerwear", store: "harbor-menswear", base: 12800, sizes: apparel, colors: [["Ochre", "#b7862f"], ["Navy", "#1f2b45"]] },
-  { title: "Waxed field jacket", shape: "jacket", cat: "outerwear", store: "harbor-menswear", base: 18900, sizes: apparel, colors: [["Olive", "#4b5233"], ["Tobacco", "#5a3e26"]] },
-  { title: "Quilted liner vest", shape: "jacket", cat: "outerwear", store: "harbor-menswear", base: 7900, sizes: apparel, colors: [["Charcoal", "#33363a"]] },
-  { title: "Loopback crew sweatshirt", shape: "tee", cat: "men", store: "harbor-menswear", base: 5900, sizes: apparel, colors: [["Grey marl", "#9a9a96"], ["Navy", "#1d2a44"]] },
-  { title: "Daily trainer 4", shape: "sneaker", cat: "shoes", store: "pace-athletic", base: 8900, sizes: shoeSizes, colors: [["Signal", "#d7361e"], ["Glacier", "#cfdde3"]] },
-  { title: "Tempo racer", shape: "sneaker", cat: "shoes", store: "pace-athletic", base: 11900, sizes: shoeSizes, colors: [["Volt", "#c9e14a"], ["Black", "#151515"]] },
-  { title: "Trail grip low", shape: "sneaker", cat: "shoes", store: "pace-athletic", base: 9900, sizes: shoeSizes, colors: [["Mud", "#6b5a44"], ["Slate", "#4b5560"]] },
-  { title: "Court classic leather", shape: "sneaker", cat: "shoes", store: "pace-athletic", base: 7400, sizes: shoeSizes, colors: [["White", "#f2f0ea"]] },
-  { title: "Saddle crossbody", shape: "bag", cat: "bags", store: "marrow-leather", base: 9600, colors: [["Tan", "#b97a45"], ["Black", "#1a1715"], ["Oxblood", "#5a1f1f"]] },
-  { title: "Market tote, large", shape: "bag", cat: "bags", store: "marrow-leather", base: 13400, colors: [["Natural", "#c9a27a"], ["Chocolate", "#4a2c1d"]] },
-  { title: "Card wallet", shape: "bag", cat: "bags", store: "marrow-leather", base: 3800, colors: [["Tan", "#b97a45"], ["Forest", "#26402f"]] },
-  { title: "Acetate round sunglasses", shape: "glasses", cat: "bags", store: "marrow-leather", base: 5400, colors: [["Tortoise", "#6b3f1f"], ["Black", "#151515"]] },
-  { title: "Field watch, 38mm", shape: "watch", cat: "bags", store: "marrow-leather", base: 16500, colors: [["Steel/Tan", "#b97a45"], ["Steel/Black", "#1a1715"]] },
-  { title: "Speckled stoneware mug", shape: "mug", cat: "kitchen", store: "kiln-and-co", base: 2200, colors: [["Oatmeal", "#e2d6bf"], ["Sea", "#5f8a8b"], ["Rust", "#b5562f"]] },
-  { title: "Pour-over set", shape: "mug", cat: "kitchen", store: "kiln-and-co", base: 5800, colors: [["Oatmeal", "#e2d6bf"], ["Charcoal", "#3a3a3a"]] },
-  { title: "Glass carafe, 1L", shape: "bottle", cat: "kitchen", store: "kiln-and-co", base: 3400, colors: [["Clear", "#cfe0dc"]] },
-  { title: "Hanging planter", shape: "plant", cat: "home", store: "kiln-and-co", base: 4200, colors: [["Terracotta", "#c06b45"], ["White", "#efeae0"]] },
-  { title: "Low bowl planter", shape: "plant", cat: "home", store: "kiln-and-co", base: 3600, colors: [["Sage", "#9aa98a"]] },
-  { title: "Brass reading lamp", shape: "lamp", cat: "lighting", store: "lumen-works", base: 14900, colors: [["Brass", "#c49a3b"], ["Black", "#1c1c1c"]] },
-  { title: "Pleated linen table lamp", shape: "lamp", cat: "lighting", store: "lumen-works", base: 8900, colors: [["Natural", "#e5dac3"], ["Terracotta", "#c06b45"]] },
-  { title: "Bentwood side chair", shape: "chair", cat: "home", store: "lumen-works", base: 21900, colors: [["Oak", "#c8a675"], ["Walnut", "#5b3b26"]] },
-  { title: "Wireless over-ear headphones", shape: "headphones", cat: "audio", store: "volt-depot", base: 5900, colors: [["Graphite", "#2b2e33"], ["Mint", "#a9d8c7"], ["Sand", "#d6c8ae"]] },
-  { title: "Studio monitor headphones", shape: "headphones", cat: "audio", store: "volt-depot", base: 8400, colors: [["Black", "#151515"]] },
-  { title: "Rugged phone, 6.1\"", shape: "phone", cat: "electronics", store: "volt-depot", base: 21900, colors: [["Black", "#151515"], ["Orange", "#e07a2e"]] },
-  { title: "Smart band 3", shape: "watch", cat: "electronics", store: "volt-depot", base: 2900, colors: [["Black", "#151515"], ["Teal", "#3ad1b0"]] },
-  { title: "Power bank, 20,000mAh", shape: "phone", cat: "electronics", store: "volt-depot", base: 2400, colors: [["White", "#efefef"], ["Black", "#151515"]] },
-  { title: "Insulated bottle, 750ml", shape: "bottle", cat: "kitchen", store: "volt-depot", base: 1600, colors: [["Steel", "#a3a8ad"], ["Signal", "#d7361e"], ["Forest", "#26402f"]] },
-  { title: "Barrier cream, 60ml", shape: "bottle", cat: "beauty", store: "dew-apothecary", base: 2600, colors: [["Unscented", "#e9efe6"]] },
-  { title: "Gel cleanser, 150ml", shape: "bottle", cat: "beauty", store: "dew-apothecary", base: 1800, colors: [["Unscented", "#dfe7df"]] },
-  { title: "Mineral sunscreen SPF 50", shape: "bottle", cat: "beauty", store: "dew-apothecary", base: 2400, colors: [["Untinted", "#f2ede2"], ["Tinted", "#d9b892"]] },
-  { title: "Overnight lip mask", shape: "bottle", cat: "beauty", store: "dew-apothecary", base: 1400, colors: [["Clear", "#f1d9d6"]] },
+  { title: "Linen slip dress", photo: "linen-slip-dress", shape: "dress", cat: "dresses", store: "northline-studio", base: 6800, sizes: apparel, colors: [["Sand", "#d9c7a6"], ["Ink", "#22252b"], ["Moss", "#5b6b45"]] },
+  { title: "Tiered poplin midi dress", photo: "tiered-poplin-midi-dress", shape: "dress", cat: "dresses", store: "northline-studio", base: 7400, sizes: apparel, colors: [["Chalk", "#efeadf"], ["Rust", "#b4532a"]] },
+  { title: "Ribbed tank, pack of two", photo: "ribbed-tank", shape: "tee", cat: "tops", store: "northline-studio", base: 2400, sizes: apparel, colors: [["White", "#f4f1ea"], ["Black", "#1b1b1b"], ["Clay", "#c07a5a"]] },
+  { title: "Boxy organic cotton tee", photo: "boxy-organic-cotton-tee", shape: "tee", cat: "tops", store: "northline-studio", base: 2900, sizes: apparel, colors: [["Bone", "#e9e3d5"], ["Navy", "#1d2a44"]] },
+  { title: "Wrap satin dress", photo: "wrap-satin-dress", shape: "dress", cat: "dresses", store: "northline-studio", base: 8900, sizes: apparel, colors: [["Emerald", "#1d5c48"], ["Wine", "#5c1d2b"]] },
+  { title: "Heavyweight pocket tee", photo: "heavyweight-pocket-tee", shape: "tee", cat: "men", store: "harbor-menswear", base: 3200, sizes: apparel, colors: [["Oat", "#d8ccb2"], ["Forest", "#26402f"], ["Black", "#191919"]] },
+  { title: "Canvas chore coat", photo: "canvas-chore-coat", shape: "jacket", cat: "outerwear", store: "harbor-menswear", base: 12800, sizes: apparel, colors: [["Ochre", "#b7862f"], ["Navy", "#1f2b45"]] },
+  { title: "Waxed field jacket", photo: "waxed-field-jacket", shape: "jacket", cat: "outerwear", store: "harbor-menswear", base: 18900, sizes: apparel, colors: [["Olive", "#4b5233"], ["Tobacco", "#5a3e26"]] },
+  { title: "Quilted liner vest", photo: "quilted-liner-vest", shape: "jacket", cat: "outerwear", store: "harbor-menswear", base: 7900, sizes: apparel, colors: [["Charcoal", "#33363a"]] },
+  { title: "Loopback crew sweatshirt", photo: "loopback-crew-sweatshirt", shape: "tee", cat: "men", store: "harbor-menswear", base: 5900, sizes: apparel, colors: [["Grey marl", "#9a9a96"], ["Navy", "#1d2a44"]] },
+  { title: "Daily trainer 4", photo: "daily-trainer", shape: "sneaker", cat: "shoes", store: "pace-athletic", base: 8900, sizes: shoeSizes, colors: [["Signal", "#d7361e"], ["Glacier", "#cfdde3"]] },
+  { title: "Tempo racer", photo: "tempo-racer", shape: "sneaker", cat: "shoes", store: "pace-athletic", base: 11900, sizes: shoeSizes, colors: [["Volt", "#c9e14a"], ["Black", "#151515"]] },
+  { title: "Trail grip low", photo: "trail-grip-low", shape: "sneaker", cat: "shoes", store: "pace-athletic", base: 9900, sizes: shoeSizes, colors: [["Mud", "#6b5a44"], ["Slate", "#4b5560"]] },
+  { title: "Court classic leather", photo: "court-classic-leather", shape: "sneaker", cat: "shoes", store: "pace-athletic", base: 7400, sizes: shoeSizes, colors: [["White", "#f2f0ea"]] },
+  { title: "Saddle crossbody", photo: "saddle-crossbody", shape: "bag", cat: "bags", store: "marrow-leather", base: 9600, colors: [["Tan", "#b97a45"], ["Black", "#1a1715"], ["Oxblood", "#5a1f1f"]] },
+  { title: "Market tote, large", photo: "market-tote", shape: "bag", cat: "bags", store: "marrow-leather", base: 13400, colors: [["Natural", "#c9a27a"], ["Chocolate", "#4a2c1d"]] },
+  { title: "Card wallet", photo: "card-wallet", shape: "bag", cat: "bags", store: "marrow-leather", base: 3800, colors: [["Tan", "#b97a45"], ["Forest", "#26402f"]] },
+  { title: "Acetate round sunglasses", photo: "round-sunglasses", shape: "glasses", cat: "bags", store: "marrow-leather", base: 5400, colors: [["Tortoise", "#6b3f1f"], ["Black", "#151515"]] },
+  { title: "Field watch, 38mm", photo: "field-watch", shape: "watch", cat: "bags", store: "marrow-leather", base: 16500, colors: [["Steel/Tan", "#b97a45"], ["Steel/Black", "#1a1715"]] },
+  { title: "Speckled stoneware mug", photo: "stoneware-mug", shape: "mug", cat: "kitchen", store: "kiln-and-co", base: 2200, colors: [["Oatmeal", "#e2d6bf"], ["Sea", "#5f8a8b"], ["Rust", "#b5562f"]] },
+  { title: "Pour-over set", photo: "pour-over-set", shape: "mug", cat: "kitchen", store: "kiln-and-co", base: 5800, colors: [["Oatmeal", "#e2d6bf"], ["Charcoal", "#3a3a3a"]] },
+  { title: "Glass carafe, 1L", photo: "glass-carafe", shape: "bottle", cat: "kitchen", store: "kiln-and-co", base: 3400, colors: [["Clear", "#cfe0dc"]] },
+  { title: "Hanging planter", photo: "hanging-planter", shape: "plant", cat: "home", store: "kiln-and-co", base: 4200, colors: [["Terracotta", "#c06b45"], ["White", "#efeae0"]] },
+  { title: "Low bowl planter", photo: "low-bowl-planter", shape: "plant", cat: "home", store: "kiln-and-co", base: 3600, colors: [["Sage", "#9aa98a"]] },
+  { title: "Brass reading lamp", photo: "brass-reading-lamp", shape: "lamp", cat: "lighting", store: "lumen-works", base: 14900, colors: [["Brass", "#c49a3b"], ["Black", "#1c1c1c"]] },
+  { title: "Pleated linen table lamp", photo: "linen-table-lamp", shape: "lamp", cat: "lighting", store: "lumen-works", base: 8900, colors: [["Natural", "#e5dac3"], ["Terracotta", "#c06b45"]] },
+  { title: "Bentwood side chair", photo: "bentwood-side-chair", shape: "chair", cat: "home", store: "lumen-works", base: 21900, colors: [["Oak", "#c8a675"], ["Walnut", "#5b3b26"]] },
+  { title: "Wireless over-ear headphones", photo: "over-ear-headphones", shape: "headphones", cat: "audio", store: "volt-depot", base: 5900, colors: [["Graphite", "#2b2e33"], ["Mint", "#a9d8c7"], ["Sand", "#d6c8ae"]] },
+  { title: "Studio monitor headphones", photo: "studio-headphones", shape: "headphones", cat: "audio", store: "volt-depot", base: 8400, colors: [["Black", "#151515"]] },
+  { title: "Rugged phone, 6.1\"", photo: "rugged-phone", shape: "phone", cat: "electronics", store: "volt-depot", base: 21900, colors: [["Black", "#151515"], ["Orange", "#e07a2e"]] },
+  { title: "Smart band 3", photo: "smart-band", shape: "watch", cat: "electronics", store: "volt-depot", base: 2900, colors: [["Black", "#151515"], ["Teal", "#3ad1b0"]] },
+  { title: "Power bank, 20,000mAh", photo: "power-bank", shape: "phone", cat: "electronics", store: "volt-depot", base: 2400, colors: [["White", "#efefef"], ["Black", "#151515"]] },
+  { title: "Insulated bottle, 750ml", photo: "insulated-bottle", shape: "bottle", cat: "kitchen", store: "volt-depot", base: 1600, colors: [["Steel", "#a3a8ad"], ["Signal", "#d7361e"], ["Forest", "#26402f"]] },
+  { title: "Barrier cream, 60ml", photo: "barrier-cream", shape: "bottle", cat: "beauty", store: "dew-apothecary", base: 2600, colors: [["Unscented", "#e9efe6"]] },
+  { title: "Gel cleanser, 150ml", photo: "gel-cleanser", shape: "bottle", cat: "beauty", store: "dew-apothecary", base: 1800, colors: [["Unscented", "#dfe7df"]] },
+  { title: "Mineral sunscreen SPF 50", photo: "mineral-sunscreen", shape: "bottle", cat: "beauty", store: "dew-apothecary", base: 2400, colors: [["Untinted", "#f2ede2"], ["Tinted", "#d9b892"]] },
+  { title: "Overnight lip mask", photo: "lip-mask", shape: "bottle", cat: "beauty", store: "dew-apothecary", base: 1400, colors: [["Clear", "#f1d9d6"]] },
 ];
+
+// Demo photos live in public/demo/products (see CREDITS.md there). Garments have a second shot
+// so the second run of listings doesn't hang the same piece on the rail twice.
+const secondShot = new Set(["linen-slip-dress", "tiered-poplin-midi-dress", "ribbed-tank", "boxy-organic-cotton-tee", "wrap-satin-dress", "heavyweight-pocket-tee", "canvas-chore-coat", "waxed-field-jacket", "quilted-liner-vest", "loopback-crew-sweatshirt"]);
+const photoUrl = (t: Template, round: number) => `/demo/products/${t.photo}${round && secondShot.has(t.photo) ? "-2" : ""}.webp`;
 
 const backdrops = ["#e9e3d6", "#dcd6c7", "#e5ddd0", "#d8ddd4", "#e8dfd2", "#dfe1dc"];
 
@@ -201,7 +206,7 @@ for (let round = 0; round < 2; round++) {
       price_cents: price,
       compare_at_cents: compare,
       currency: "USD",
-      image_url: null,
+      image_url: photoUrl(t, round),
       art: { shape: t.shape, bg: backdrops[pid % backdrops.length], fg: t.colors[0][1] },
       rating,
       review_count: reviewCount,
@@ -212,7 +217,8 @@ for (let round = 0; round < 2; round++) {
       colors: t.colors.map((c) => c[1]),
       created_at: created,
       description: `${t.title} from ${store.name}. ${store.description} Every order ships in recycled packaging, and returns are free within 30 days.`,
-      images: [],
+      images: [photoUrl(t, round)],
+      image_alts: [title],
       variants,
       price_tiers: bulk
         ? [

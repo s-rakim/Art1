@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -66,7 +65,6 @@ export default function Login() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.backgroundPlain }}>
-      <Image source={require('../../assets/images/wallpaper.webp')} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled">
@@ -118,7 +116,6 @@ export default function Login() {
               <Button title={mode === 'signin' ? 'Sign in' : 'Create account'} onPress={submit} loading={busy} />
               {mode === 'signin' ? <Button title="Forgot password" variant="ghost" onPress={reset} /> : null}
             </View>
-            <Text style={st.credit}>Background: Nextcloud “Fluid” wallpaper, CC BY-SA 4.0 Nextcloud GmbH</Text>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -131,5 +128,4 @@ const st = StyleSheet.create({
   brand: { alignItems: 'center', gap: space.s },
   brandName: { color: '#fff', fontSize: font.display, fontWeight: '700' },
   panel: { backgroundColor: color.mainBackgroundBlur, borderRadius: radius.large, padding: space.l, gap: space.m },
-  credit: { color: 'rgba(255,255,255,0.85)', fontSize: 11, textAlign: 'center' },
 });

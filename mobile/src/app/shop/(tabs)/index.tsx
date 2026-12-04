@@ -6,6 +6,7 @@ import { api, unwrap } from '@/api/client';
 import { ProductTile } from '@/features/customer/ProductTile';
 import { useAuth } from '@/lib/auth';
 import { greeting } from '@/lib/format';
+import { withPhoto } from '@/lib/media';
 import { color, space } from '@/theme';
 import { Empty, ErrorText, Field, Header, Screen, Segmented, Skeleton } from '@/ui';
 
@@ -34,11 +35,11 @@ export default function Shop() {
         ) : null}
         {products.isLoading ? <Skeleton rows={3} height={180} /> : null}
         {products.error ? <ErrorText>{products.error.message}</ErrorText> : null}
-        {products.data?.items.length === 0 ? (
+        {products.data && withPhoto(products.data.items).length === 0 ? (
           <Empty icon="magnify-close" title="Nothing found" body="Try another word or category." action={{ title: 'Show everything', onPress: () => { setQ(''); setSearch(''); setCategory(''); } }} />
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
-          {products.data?.items.map((p) => <ProductTile key={p.id} p={p} width={tile} />)}
+          {withPhoto(products.data?.items).map((p) => <ProductTile key={p.id} p={p} width={tile} />)}
         </View>
       </Screen>
     </View>
