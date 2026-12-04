@@ -210,6 +210,20 @@ services:
     cap_add: ["NET_BIND_SERVICE"]
     depends_on: [api, web, portal, hub]
 
+  # Only with --profile routing: your own road router for riders' routes,
+  # stop order and ETAs. Build its data once with routing/prepare.sh (see
+  # docs/ROUTING.md), then set ROUTING_URL=http://osrm:5000 in .env. The API
+  # keeps working if this is down; it falls back to straight lines.
+  osrm:
+    <<: *hardening
+    profiles: ["routing"]
+    image: ghcr.io/project-osrm/osrm-backend:v26.9.0-debian
+    command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "100", "/data/${OSRM_DATA:-kenya-latest}.osrm"]
+    volumes: ["./routing/data:/data:ro"]
+    deploy:
+      resources:
+        limits: { memory: 2g }
+
   # Only with --profile localdb: Postgres on this box instead of Supabase's.
   # Sign-in and uploads still need a Supabase project (see DEPLOY.md).
   db:

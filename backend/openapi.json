@@ -4502,8 +4502,48 @@
           "rider"
         ],
         "summary": "Run",
-        "description": "The jobs on your current run in the order they were placed, and the\nway to go: shops you still have to collect from, then drop-offs, oldest\norder first. Stops stay on the run (delivered ones too) until you start\nthe next one.",
+        "description": "The jobs on your current run and the way to go: shops you still have to\ncollect from and drop-offs, in the quickest order by road, never a\ndrop-off before its shop. Each waypoint carries the road distance and\ntime from the one before and an ETA. Stops stay on the run (delivered\nones too) until you start the next one.\n\nSend lat and lng from the phone's own fix to reroute right away after\ntaking a different road. When the router can't be reached the order\nfalls back to straight-line distance and path is straight legs.",
         "operationId": "run_api_v1_rider_run_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 90,
+                  "minimum": -90
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Your live position, to route from it instead of the last one sent.",
+              "title": "Lat"
+            },
+            "description": "Your live position, to route from it instead of the last one sent."
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": -180
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -4511,6 +4551,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RiderRun"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -12583,6 +12633,24 @@
         ],
         "title": "Page[Store]"
       },
+      "PathPoint": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lng": {
+            "type": "number",
+            "title": "Lng"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "PathPoint"
+      },
       "PaymentCheck": {
         "properties": {
           "due_cents": {
@@ -15246,14 +15314,55 @@
               "$ref": "#/components/schemas/RiderDelivery"
             },
             "type": "array",
-            "title": "Stops"
+            "title": "Stops",
+            "description": "Stops still to do in the order of the route, then finished ones."
           },
           "route": {
             "items": {
               "$ref": "#/components/schemas/Waypoint"
             },
             "type": "array",
-            "title": "Route"
+            "title": "Route",
+            "description": "You, then shops to collect from and drop-offs in the quickest order by road. A drop-off never comes before its shop."
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/PathPoint"
+            },
+            "type": "array",
+            "title": "Path",
+            "description": "The line to follow through the route: along the roads when routed, straight legs when not.",
+            "default": []
+          },
+          "routed": {
+            "type": "boolean",
+            "title": "Routed",
+            "description": "True when path, distances and times come from the road router.",
+            "default": false
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M",
+            "description": "The whole run from where you are."
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S",
+            "description": "The whole run from where you are, with stops."
           }
         },
         "type": "object",
@@ -18762,6 +18871,42 @@
             },
             "type": "array",
             "title": "Delivery Ids"
+          },
+          "leg_distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leg Distance M",
+            "description": "From the point before this one, by road when routed."
+          },
+          "leg_duration_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leg Duration S",
+            "description": "Riding time for that leg, in seconds."
+          },
+          "eta_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta S",
+            "description": "Seconds from now until you get here, counting a few minutes at each stop before it. Null when your position isn't known."
           }
         },
         "type": "object",

@@ -223,7 +223,7 @@ export default function CheckoutPage() {
               {lines.map((l) => (
                 <li key={l.id} className="flex gap-3 p-3">
                   <div className="relative h-16 w-14 shrink-0 rounded-element bg-background-dark [&>*]:rounded-element">
-                    <ProductImage src={l.image_url} art={l.art} alt={l.title} />
+                    <ProductImage src={l.image_url} alt={l.title} />
                     <span className="counter counter-highlighted absolute -top-2 -right-2 !h-5 !min-w-5 !px-1 !text-[12px]">{l.quantity}</span>
                   </div>
                   <div className="min-w-0 flex-1 text-[13px]">

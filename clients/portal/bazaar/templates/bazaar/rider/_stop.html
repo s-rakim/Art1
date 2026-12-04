@@ -2,6 +2,7 @@
 <article class="card job" id="stop-{{ j.id }}" aria-labelledby="stop-title-{{ j.id }}">
   <div class="row-between"><strong id="stop-title-{{ j.id }}"><span class="stop-n" aria-hidden="true">{{ n }}</span>Order {{ j.order_number }} · {{ j.store.name }}</strong>
     <span class="chip {{ j.status|status_tone }}">{% if j.status == "assigned" %}Offered to you{% else %}{{ j.status|humanize }}{% endif %}</span></div>
+  {% if j.road_note and j.status != "arrived" %}<p class="small muted">{{ j.road_note }}</p>{% endif %}
   <div class="grid-2 small">
     <div><span class="label">Pick up</span><br>{{ j.pickup.label|default:j.store.name }}{% if j.pickup %} · <a class="link" href="https://www.openstreetmap.org/directions?route=%3B{{ j.pickup.lat }}%2C{{ j.pickup.lng }}" target="_blank" rel="noopener noreferrer">Directions</a>{% endif %}</div>
     <div><span class="label">Buyer</span><br>{{ j.customer_name|default:"Shown once you accept" }}{% if j.customer_phone %} · <a class="link" href="tel:{{ j.customer_phone }}">{{ j.customer_phone }}</a>{% endif %}

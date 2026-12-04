@@ -43,7 +43,7 @@
   <h2 class="heading section-title" id="run-title">Your run</h2>
   {% if run.error %}<p class="note note-warning">Your run couldn't load: {{ run.error }}</p>{% endif %}
   {% if run.stops %}
-  <p class="small muted">In the order the orders came in. The blue line on the map is the way to go.</p>
+  <p class="small muted">{% if run.summary %}{{ run.summary }} {% endif %}The blue line on the map is the way to go.</p>
   <div class="stack-sm">{% for j in run.stops %}{% include "bazaar/rider/_stop.html" with n=forloop.counter %}{% endfor %}</div>
   {% else %}
   <div class="empty">{% icon "moped" 48 %}<strong>Nothing on your run</strong><p>Pick jobs from the list below. Their pins turn red when they're yours.</p></div>

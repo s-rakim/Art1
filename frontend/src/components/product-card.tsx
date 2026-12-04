@@ -7,14 +7,16 @@ import { Price, Stars } from "./ui";
 import { CheckCircle } from "./icons";
 import { WishButton } from "./wish-button";
 import { discount } from "@/lib/format";
+import { productHref } from "@/lib/links";
+import { withPhoto } from "@/lib/photos";
 
 export function ProductCard({ p, sponsored = false }: { p: P; sponsored?: boolean }) {
   const off = discount(p.price_cents, p.compare_at_cents);
   return (
-    <article className="group relative flex flex-col rounded-container p-1.5 transition-colors hover:bg-background-hover">
+    <article className="photo-tile group relative flex flex-col rounded-container p-1.5 transition-colors hover:bg-background-hover">
       <div className="relative aspect-[4/5] overflow-hidden rounded-element bg-background-dark">
-        <Link href={`/p/${p.slug}`} tabIndex={-1} aria-hidden className="block h-full">
-          <ProductImage src={p.image_url} art={p.art} alt={p.title} className="transition-transform duration-300 group-hover:scale-[1.02]" />
+        <Link href={productHref(p)} tabIndex={-1} aria-hidden className="block h-full">
+          <ProductImage src={p.image_url} alt={p.title} className="transition-transform duration-300 group-hover:scale-[1.02]" />
         </Link>
         <div className="pointer-events-none absolute top-2 left-2 flex flex-col items-start gap-1">
           {off > 0 && <span className="chip chip-primary">−{off}%</span>}
@@ -31,7 +33,7 @@ export function ProductCard({ p, sponsored = false }: { p: P; sponsored?: boolea
           {p.store.verified && <CheckCircle size={14} className="shrink-0 text-primary-element" aria-label="Verified store" />}
         </Link>
         <h3 className="line-clamp-2 text-[15px] leading-snug font-medium">
-          <Link href={`/p/${p.slug}`} className="after:absolute after:inset-0 after:content-['']">
+          <Link href={productHref(p)} className="after:absolute after:inset-0 after:content-['']">
             {p.title}
           </Link>
         </h3>
@@ -58,7 +60,7 @@ export function ProductCard({ p, sponsored = false }: { p: P; sponsored?: boolea
 export function ProductGrid({ items, dense = false }: { items: P[]; dense?: boolean }) {
   return (
     <div className={dense ? "grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" : "grid grid-cols-2 gap-x-2 gap-y-4 md:grid-cols-3 xl:grid-cols-4"}>
-      {items.map((p) => (
+      {withPhoto(items).map((p) => (
         <ProductCard key={p.id} p={p} />
       ))}
     </div>

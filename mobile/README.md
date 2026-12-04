@@ -52,6 +52,8 @@ npm run web              # browser preview, handy for checking screens
 
 ## Building for the stores
 
+For Android without the Play Store, the `mobile release` workflow builds an APK and puts it on the GitHub Releases page whenever a `mobile-v*` tag is pushed. The root README's "Installing the phone app" section covers installing it and the variables and signing key the build needs.
+
 Builds are made with EAS. Sign in once with `npx eas-cli login`, then:
 
 ```bash
@@ -79,4 +81,4 @@ Google Play asks for a short video and a reason when an app uses background loca
 
 ## Maps
 
-Tiles come from `EXPO_PUBLIC_MAP_TILES`, OpenStreetMap's own servers by default. Their usage policy is fine for testing but not for a fleet, so point it at a tile provider or your own tile server before launch. Route lines follow roads when `EXPO_PUBLIC_ROUTING_URL` points at an OSRM server (it runs well as a container next to the API); without it the map draws straight lines between stops. The Directions button hands the whole run to Google Maps for turn-by-turn.
+Tiles come from `EXPO_PUBLIC_MAP_TILES`, OpenStreetMap's own servers by default. Their usage policy is fine for testing but not for a fleet, so point it at a tile provider or your own tile server before launch. Route lines, stop order, distances and ETAs come from the API's `/rider/run`, which routes along the roads with the server's OSRM router (see `docs/ROUTING.md` at the repo root), so the app needs no routing setting of its own. When the rider strays more than about 60 m from the line the app asks for a new route from where they are; if the router is down the API falls back to straight lines and the app draws those. The Directions button hands the whole run to Google Maps for turn-by-turn.

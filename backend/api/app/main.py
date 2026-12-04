@@ -15,6 +15,7 @@ from .config import get_settings
 from .db import create_pool
 from .realtime import Hub
 from .realtime import router as realtime_router
+from .routing import close_router
 from .routers import admin, catalog, me, money, rider, seller, shop
 from .security import BodySizeLimit, RateLimiter, RateLimitMiddleware, SecurityHeaders
 
@@ -67,12 +68,15 @@ async def lifespan(app: FastAPI):
     app.state.limiter = RateLimiter(settings.redis_url)
     app.state.hub = Hub()
     await app.state.hub.start(settings.database_url)
+    if settings.is_production and "router.project-osrm.org" in settings.routing_url:
+        log.warning("ROUTING_URL is the public OSRM demo, which is for light use only. See docs/ROUTING.md.")
     log.info("api ready (%s)", settings.environment)
     try:
         yield
     finally:
         await app.state.hub.stop()
         await app.state.search.close()
+        await close_router()
         await app.state.limiter.close()
         await app.state.pool.close()
 

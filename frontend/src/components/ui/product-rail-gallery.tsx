@@ -1,6 +1,6 @@
 // Clothing rail gallery, adapted from a 21st.dev component: shadcn colour tokens are mapped
 // onto the Nextcloud palette, image URLs are escaped before they go into CSS masks, and the
-// detail view can link through to the product page.
+// detail view can link through to the product page, or onPick can take over the click.
 "use client";
 
 import * as React from "react";
@@ -58,6 +58,8 @@ export interface ClothingRailHeroProps extends React.ComponentProps<"section"> {
   hanger?: "wood" | "matte" | "none";
   labels?: ClothingRailHeroLabels;
   onOpenChange?: (index: number | null) => void;
+  /** When set, picking a piece calls this instead of opening the detail view (e.g. to go to its page). */
+  onPick?: (index: number) => void;
 }
 
 const VB_W = 200;
@@ -546,6 +548,7 @@ export function ClothingRailHero({
   hanger = "wood",
   labels = DEFAULT_LABELS,
   onOpenChange,
+  onPick,
   className,
   ...rest
 }: ClothingRailHeroProps) {
@@ -800,10 +803,14 @@ export function ClothingRailHero({
 
   const open = React.useCallback((index: number) => {
     stop();
+    if (onPick) {
+      onPick(index);
+      return;
+    }
     setActive(index);
     setOpenIndex(index);
     onOpenChange?.(index);
-  }, [onOpenChange, stop]);
+  }, [onOpenChange, onPick, stop]);
 
   const close = React.useCallback(() => {
     setOpenIndex(null);

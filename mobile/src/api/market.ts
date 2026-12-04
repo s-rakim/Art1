@@ -24,7 +24,9 @@ export const rider = {
   openJobs: () => unwrap(api.GET('/api/v1/rider/open-jobs')),
   claim: (storeOrderId: string) => unwrap(api.POST('/api/v1/rider/open-jobs/{store_order_id}/claim', so(storeOrderId))),
   skip: (storeOrderId: string) => unwrap(api.POST('/api/v1/rider/open-jobs/{store_order_id}/skip', so(storeOrderId))),
-  run: () => unwrap(api.GET('/api/v1/rider/run')),
+  /** The run routed by road; from the phone's own fix when given, so a wrong turn reroutes at once. */
+  run: (from?: { lat: number; lng: number } | null) =>
+    unwrap(api.GET('/api/v1/rider/run', from ? { params: { query: { lat: Number(from.lat.toFixed(5)), lng: Number(from.lng.toFixed(5)) } } } : {})),
   arrived: (deliveryId: string) => unwrap(api.POST('/api/v1/rider/deliveries/{delivery_id}/arrived', id(deliveryId))),
   checkPayment: (deliveryId: string, q: string) =>
     unwrap(api.GET('/api/v1/rider/deliveries/{delivery_id}/payment', { params: { path: { delivery_id: deliveryId }, query: { q } } })),

@@ -41,7 +41,7 @@ export default function SellerProducts() {
       <Table head={["", "Title", "Status", "From", "Stock", "Sold", ""]}>
         {(data?.items ?? []).map((p) => (
           <tr key={p.id}>
-            <td className="w-14 px-3 py-2"><div className="h-14 w-11 overflow-hidden bg-background-hover"><ProductImage src={p.image_url} art={p.art} alt={p.title} /></div></td>
+            <td className="w-14 px-3 py-2"><div className="h-14 w-11 overflow-hidden bg-background-hover"><ProductImage src={p.image_url} alt={p.title} /></div></td>
             <td className="px-3 py-2"><Link href={`/seller/products/${encodeURIComponent(p.id)}`} className="font-semibold hover:underline">{p.title}</Link></td>
             <td className="px-3 py-2"><StatusTag status={p.status} /></td>
             <td className="price px-3 py-2">{p.price_cents !== null ? money(p.price_cents) : "No price"}</td>

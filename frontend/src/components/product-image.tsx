@@ -1,18 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import type { ProductArt as Art } from "@/lib/types";
 import { safeImageUrl } from "@/lib/safe";
-import { ProductArt } from "./product-art";
 
 /**
- * A listing's photo, or the drawn placeholder when there is none. If the photo fails to load
- * (deleted from storage, blocked host, flaky network) the placeholder takes its place instead
- * of a broken-image icon.
+ * A listing's photo. Photos are fitted whole by default (cut-outs and odd aspect ratios stay
+ * uncropped on the frame's background); pass fit="cover" to fill the frame instead.
+ *
+ * There is no drawn stand-in. With no photo, or one that won't load (deleted from storage,
+ * blocked host, flaky network), this renders an empty frame marked data-photo-missing. Shop
+ * lists hide any tile holding that marker (see .photo-tile in globals.css), so a listing only
+ * shows up once its vendor has a working photo. Carts, orders and the vendor's own pages keep
+ * the line and just show the empty frame.
  */
 export function ProductImage({
-  src, art, alt, className,
-}: { src?: string | null; art?: Art; alt: string; className?: string }) {
+  src, alt, className, fit = "contain",
+}: { src?: string | null; alt: string; className?: string; fit?: "contain" | "cover" }) {
   const url = safeImageUrl(src);
   const [failed, setFailed] = useState<string | null>(null);
   if (url && failed !== url) {
@@ -28,9 +31,11 @@ export function ProductImage({
         ref={(el) => {
           if (el && el.complete && el.naturalWidth === 0) setFailed(url);
         }}
-        className={`h-full w-full object-cover ${className ?? ""}`}
+        className={`h-full w-full ${fit === "cover" ? "object-cover" : "object-contain"} ${className ?? ""}`}
       />
     );
   }
-  return <ProductArt art={art} label={alt} className={`h-full w-full ${className ?? ""}`} />;
+  return (
+    <span data-photo-missing role="img" aria-label={alt ? `${alt}, no photo yet` : "No photo yet"} className={`block h-full w-full bg-background-dark ${className ?? ""}`} />
+  );
 }

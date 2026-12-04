@@ -236,6 +236,45 @@ docker run -d --name bazaar-auth -p 9999:9999 --add-host=host.docker.internal:ho
 
 Supabase's clients call sign-in at `<SUPABASE_URL>/auth/v1/...`, so put a small proxy on port 8080 that strips `/auth/v1` on its way to port 9999 and sends `/api/*` to the API and everything else to the web app. A three-route Caddyfile does it. Then use `http://localhost:8080` as `SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_URL`, `http://localhost:8080/api/v1` as `NEXT_PUBLIC_API_URL`, the secret as `SUPABASE_JWT_SECRET`, and add `CORS_ORIGINS=http://localhost:8080`. Emails are confirmed automatically, and photo and video uploads won't work, since there's no storage server.
 
+## Installing the phone app
+
+The Android app is on the [Releases page](https://github.com/s-rakim/Art1/releases). Each release has a file called `the-bazaar-<version>.apk`.
+
+1. On the phone, open the latest release and download the `.apk`.
+2. Open it. Android asks you to allow installs from your browser or file manager the first time; allow it, go back and tap Install.
+3. Open The Bazaar and sign in with the same email and password as on the website. Riders allow location "all the time" when asked, so the map keeps working while the phone is in a pocket.
+
+To update, install the newer `.apk` over the old one. You keep your sign-in.
+
+The release builds itself. Push a tag that starts with `mobile-v` and the `mobile release` workflow builds the APK and attaches it to a new release:
+
+```bash
+git tag mobile-v1.0.1 && git push origin mobile-v1.0.1
+```
+
+You can also run it from the Actions tab and type the tag there. Bump `version` in `mobile/app.json` first so the release name matches.
+
+Before the first release, tell the build which site to talk to. In the repo's Settings > Secrets and variables > Actions, under Variables, add:
+
+| Variable | Value |
+| --- | --- |
+| `EXPO_PUBLIC_API_URL` | Your site, e.g. `https://shop.example.com` (https, no `/api/v1`) |
+| `EXPO_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Its public anon key |
+
+The map, routing and pinning settings from `mobile/.env.example` can go there too. These values are built into the app and anyone can read them, so they're variables, not secrets. A build made without `EXPO_PUBLIC_API_URL` is marked as a pre-release, because the app has nowhere to sign in.
+
+Every release should be signed with the same key, or phones refuse the update and the app has to be uninstalled first. Make a key once and keep a copy somewhere safe:
+
+```bash
+keytool -genkeypair -v -keystore bazaar-release.jks -alias bazaar -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 bazaar-release.jks     # on a Mac: base64 -i bazaar-release.jks
+```
+
+Then add four Actions secrets: `ANDROID_KEYSTORE_BASE64` (the base64 output), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`bazaar` above) and `ANDROID_KEY_PASSWORD`. Without them the APK is signed with Android's stock debug key, which is fine for trying it out.
+
+The iPhone app can't be handed out as a file. It goes through TestFlight and the App Store with EAS; see `mobile/README.md`.
+
 ## Tests and checks
 
 Run these before pushing. CI runs the backend ones on every push.

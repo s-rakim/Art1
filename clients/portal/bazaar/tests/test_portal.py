@@ -183,6 +183,24 @@ def test_rider_page_has_map_run_and_blurred_jobs(signed_in, backend):
     assert "7</span>" in html and "Gate is &lt;blue&gt;" in html            # deliveries done, buyer's note escaped
     assert 'id="open-j2"' in html and "job-blocked" in html and "Can&#x27;t join your run" in html
     assert 'data-src="/rider/map.json"' in html
+    assert "Quickest order by road: 3.4 km, about 9 min with stops." in html
+    assert "Door in about" not in html  # already at the door
+
+
+def test_road_notes_per_stop():
+    from bazaar.views.rider import road_notes, run_summary
+
+    run = {"route": [
+        {"kind": "rider", "delivery_ids": [], "eta_s": 0, "leg_distance_m": None},
+        {"kind": "pickup", "delivery_ids": ["a", "b"], "eta_s": 240, "leg_distance_m": 1200},
+        {"kind": "dropoff", "delivery_ids": ["b"], "eta_s": 900, "leg_distance_m": 2000},
+        {"kind": "dropoff", "delivery_ids": ["a"], "eta_s": 4000, "leg_distance_m": 9000}],
+        "routed": False, "distance_m": 12200, "duration_s": 4000}
+    notes = road_notes(run)
+    assert notes["b"] == "Shop in about 4 min · door in about 15 min · 3.2 km"
+    assert notes["a"] == "Shop in about 4 min · door in about 1 h 7 min · 12 km"
+    assert run_summary(run).startswith("Road directions are unavailable right now")
+    assert run_summary({"route": []}) is None
 
 
 def test_rider_map_feed_colours_and_route(signed_in, backend):
@@ -190,7 +208,10 @@ def test_rider_map_feed_colours_and_route(signed_in, backend):
     kinds = {m["kind"] for m in data["markers"]}
     assert {"rider", "taken", "open"} <= kinds
     dim = [m for m in data["markers"] if m["kind"] == "open" and m["dim"]]
-    assert len(dim) == 1 and len(data["route"]) == 2
+    assert len(dim) == 1
+    # The line follows the API's road path, not straight from stop to stop.
+    assert data["route"] == [[-1.29, 36.81], [-1.29, 36.80], [-1.30, 36.80]]
+    assert data["summary"].startswith("Quickest order by road")
     assert not any(m["kind"] == "rider" and m["label"] != "You" for m in data["markers"])  # no other riders
 
 

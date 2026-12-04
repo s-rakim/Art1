@@ -97,8 +97,12 @@ class FakeBackend:
                 job("j1", True, None, -1.28, 36.82), job("j2", False, "on_run_far", -1.10, 37.00)]})
         if path == "/rider/run":
             return httpx.Response(200, json={"run_id": "run1", "stops": [STOP], "route": [
-                {"kind": "rider", "lat": -1.29, "lng": 36.81, "label": None, "delivery_ids": []},
-                {"kind": "dropoff", "lat": -1.30, "lng": 36.80, "label": "Ama", "delivery_ids": ["d1"]}]})
+                {"kind": "rider", "lat": -1.29, "lng": 36.81, "label": None, "delivery_ids": [], "eta_s": 0,
+                 "leg_distance_m": None, "leg_duration_s": None},
+                {"kind": "dropoff", "lat": -1.30, "lng": 36.80, "label": "Ama", "delivery_ids": ["d1"],
+                 "eta_s": 540, "leg_distance_m": 3400, "leg_duration_s": 540}],
+                "path": [{"lat": -1.29, "lng": 36.81}, {"lat": -1.29, "lng": 36.80}, {"lat": -1.30, "lng": 36.80}],
+                "routed": True, "distance_m": 3400, "duration_s": 540})
         if path == "/rider/deliveries":
             return httpx.Response(200, json={"items": [], "total": 0, "page": 1, "page_size": 20})
         if path.startswith("/rider/open-jobs/") and path.endswith("/claim"):

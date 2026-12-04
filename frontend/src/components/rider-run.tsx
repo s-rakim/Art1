@@ -233,10 +233,12 @@ function PaymentStep({ d, token, pay, check, onCheck }: {
   );
 }
 
-export function StopCard({ d, n, token, here, onShift, pay, onSaved, onDone }: {
+export function StopCard({ d, n, road, token, here, onShift, pay, onSaved, onDone }: {
   d: Delivery;
-  /** Position on the run, in the order the orders were placed. */
+  /** Position on the run, in the order of the route. */
   n: number;
+  /** Road ETA and distance for this stop, e.g. "Door in about 12 min · 3.4 km". */
+  road?: string | null;
   token: string | null;
   here: LatLng | null;
   onShift: boolean;
@@ -295,6 +297,7 @@ export function StopCard({ d, n, token, here, onShift, pay, onSaved, onDone }: {
         <span className="font-semibold tabular-nums">Stop {n} · {d.order_number}</span>
         <StatusTag status={d.status} />
         {d.earning_cents != null && <span className="price ml-auto text-text-success">{money(d.earning_cents)}</span>}
+        {road && d.status !== "arrived" && <span className="w-full text-[13px] tabular-nums text-maxcontrast">{road}</span>}
       </div>
 
       <ol className="space-y-2.5 px-4 py-3 text-[14px]">

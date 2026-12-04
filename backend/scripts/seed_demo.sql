@@ -94,8 +94,32 @@ select pr.id, upper(replace(pr.slug, 'demo-', 'DM-')) || '-' || v.code, v.title,
   ) v
 on conflict (sku) do nothing;
 
+-- Demo photos ship with the web app under /demo/products (credits in frontend/public/demo/products/CREDITS.md),
+-- so they load from the site's own domain and need no outside image host.
+with photo(slug, file) as (values
+  ('demo-linen-wrap-dress', 'linen-wrap-dress'), ('demo-cotton-poplin-shirt', 'cotton-poplin-shirt'),
+  ('demo-kente-trim-tee', 'kente-trim-tee'), ('demo-drawstring-linen-trousers', 'drawstring-linen-trousers'),
+  ('demo-wireless-earbuds', 'wireless-earbuds'), ('demo-portable-speaker', 'portable-speaker'),
+  ('demo-fast-charger-20w', 'fast-charger'), ('demo-braided-usb-c-cable', 'braided-cable'),
+  ('demo-stoneware-mug-set', 'stoneware-mug-set'), ('demo-bolga-basket', 'bolga-basket'),
+  ('demo-clay-cooking-pot', 'clay-cooking-pot'), ('demo-indigo-cushion-cover', 'indigo-cushion')
+)
 insert into product_images (product_id, url, alt, sort)
-select pr.id, 'https://picsum.photos/seed/' || pr.slug || '/800/1000', pr.title, 0
+select pr.id, '/demo/products/' || photo.file || '.webp', pr.title, 0
+  from products pr join photo on photo.slug = pr.slug
+ where not exists (select 1 from product_images i where i.product_id = pr.id);
+
+-- Older seeds pointed at a random placeholder service. Swap those for the real demo photos.
+update product_images i
+   set url = '/demo/products/' || photo.file || '.webp'
   from products pr
- where pr.slug like 'demo-%'
-   and not exists (select 1 from product_images i where i.product_id = pr.id);
+  join (values
+    ('demo-linen-wrap-dress', 'linen-wrap-dress'), ('demo-cotton-poplin-shirt', 'cotton-poplin-shirt'),
+    ('demo-kente-trim-tee', 'kente-trim-tee'), ('demo-drawstring-linen-trousers', 'drawstring-linen-trousers'),
+    ('demo-wireless-earbuds', 'wireless-earbuds'), ('demo-portable-speaker', 'portable-speaker'),
+    ('demo-fast-charger-20w', 'fast-charger'), ('demo-braided-usb-c-cable', 'braided-cable'),
+    ('demo-stoneware-mug-set', 'stoneware-mug-set'), ('demo-bolga-basket', 'bolga-basket'),
+    ('demo-clay-cooking-pot', 'clay-cooking-pot'), ('demo-indigo-cushion-cover', 'indigo-cushion')
+  ) as photo(slug, file) on photo.slug = pr.slug
+ where i.product_id = pr.id
+   and i.url like 'https://picsum.photos/%';
