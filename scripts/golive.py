@@ -888,6 +888,8 @@ def step_start(ctx: Ctx) -> Result:
     if proc.returncode != 0:
         tail = ctx.output(compose() + ["logs", "migrate", "--tail", "30"])[1]
         say(tail)
+        if "database not reachable" in tail:
+            tail += db_error(ctx)
         return stop("docker compose up failed", _start_hints(tail))
     for _ in range(40):
         states = running_services(ctx)
@@ -904,13 +906,27 @@ def step_start(ctx: Ctx) -> Result:
     return stop("some parts didn't start", _start_hints(tail))
 
 
+def db_error(ctx: Ctx) -> str:
+    """migrate.sh hides why it can't connect, so ask psql once and show its answer."""
+    say("Asking the database directly why it won't connect:")
+    code, out = ctx.output(compose() + ["run", "--rm", "--no-deps", "--entrypoint", "sh", "migrate", "-c",
+                                        'psql "$DATABASE_URL" -X -c "select 1"'], timeout=120)
+    for line in out.strip().splitlines()[-6:]:
+        bad(line)
+    return "\n" + out
+
+
 def _start_hints(log: str) -> list[str]:
     if "\\r" in log or "bash\r" in log:
         return ["Git checked the files out with Windows line endings. In the bazaar folder run "
                 "`git rm -r --cached -q .` then `git reset --hard`, and run this again"]
     if "password authentication failed" in log:
         return ["DATABASE_URL has the wrong password or user. Fix it in .env and run this again"]
-    if "connection refused" in log or "unreachable" in log:
+    if "Tenant or user not found" in log:
+        return ["The user in DATABASE_URL is wrong. It must be postgres.<project code>, copied from the Session pooler line"]
+    if "could not translate host name" in log or "Name or service not known" in log:
+        return ["The host in DATABASE_URL is wrong. Copy the Session pooler line again from Supabase > Connect"]
+    if "timeout" in log.lower() or "connection refused" in log or "unreachable" in log:
         return ["DATABASE_URL is the direct connection or the transaction pooler. Use the Session pooler (5432)"]
     if "CURRENCY" in log:
         return ["Set CURRENCY=KES in .env"]
