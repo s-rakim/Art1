@@ -446,6 +446,9 @@ def install(ctx: Ctx, tool: str) -> bool:
     else:
         you(f"Install {tool} from {manual}, then run this script again.")
         return False
+    if ctx.yes and not ctx.dry:
+        you(f"{tool} isn't installed. Run this without --yes to install it, or get it from {manual}")
+        return False
     if not ctx.dry and not ctx.confirm(f"{tool} isn't installed. Install it now with {cmd[0]}?", True):
         return False
     proc = ctx.run(cmd, check=False)
@@ -559,6 +562,9 @@ def step_tailscale(ctx: Ctx) -> Result:
         if ctx.dry:
             would(f"run: {ts} up   (signs this PC in to Tailscale)")
             return done()
+        if ctx.yes:
+            return stop("Tailscale isn't signed in",
+                        ["Open Tailscale from the Start menu (or menu bar) and sign in, then run this again"])
         say("Tailscale isn't signed in yet. A sign-in page opens in your browser.")
         ctx.run([ts, "up"], check=False)
         status = tailscale_status(ctx)
@@ -906,7 +912,9 @@ def step_funnel(ctx: Ctx) -> Result:
         return already(f"Funnel is passing https://{site_address(ctx)} to port {ctx.port}")
     ts = which("tailscale") or "tailscale"
     say("The first time, Tailscale prints a link to switch Funnel on for your account. Open it, then come back.")
-    proc = ctx.run([ts, "funnel", "--bg", str(ctx.port)], check=False)
+    # The first time, tailscale waits until Funnel is enabled in the browser,
+    # so don't let it hang forever.
+    proc = ctx.run([ts, "funnel", "--bg", str(ctx.port)], check=False, timeout=180)
     if ctx.dry:
         return done()
     if proc.returncode == 0 and funnel_on(ctx):
