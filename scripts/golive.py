@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import base64
 import getpass
+import hashlib
 import json
 import os
 import re
@@ -42,7 +43,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1296,12 +1297,110 @@ def app_version() -> str:
         return "1.0.0"
 
 
+def downloads_dir() -> Path:
+    d = Path.home() / "Downloads"
+    return d if d.is_dir() else ROOT
+
+
+def release_info(ctx: Ctx, gh: str, tag: str) -> dict | None:
+    """The release for this tag, or None if there isn't one."""
+    code, out = ctx.output([gh, "release", "view", tag, "-R", ctx.repo,
+                            "--json", "tagName,body,isPrerelease,url,assets"])
+    if code != 0:
+        return None
+    try:
+        return json.loads(out[out.index("{"):])
+    except ValueError:
+        return {}
+
+
+def release_is_good(info: dict, api_url: str) -> bool:
+    apk = any(a.get("name", "").endswith(".apk") for a in info.get("assets") or [])
+    return apk and not info.get("isPrerelease") and api_url in (info.get("body") or "")
+
+
+def pick_release_tag(ctx: Ctx, gh: str, api_url: str) -> tuple[str, bool]:
+    """(tag, already_built). Reuses a release built for this address; otherwise
+    the first free tag: mobile-v1.0.0, then mobile-v1.0.0-2, -3 and so on. Every
+    build gets a higher versionCode, so the new APK installs over the old one
+    without bumping the version in app.json."""
+    base = f"mobile-v{app_version()}"
+    n = 1
+    while True:
+        tag = base if n == 1 else f"{base}-{n}"
+        info = release_info(ctx, gh, tag)
+        if info is None:
+            return tag, False
+        if release_is_good(info, api_url):
+            return tag, True
+        why = ("a pre-release, built without a server address" if info.get("isPrerelease")
+               else "built for a different address" if api_url not in (info.get("body") or "")
+               else "missing its APK")
+        warn(f"{tag} is {why}, so this build gets a new tag")
+        n += 1
+
+
+def newest_release_for(ctx: Ctx, gh: str, api_url: str) -> str | None:
+    code, out = ctx.output([gh, "release", "list", "-R", ctx.repo, "--limit", "20", "--json", "tagName,createdAt"])
+    if code != 0:
+        return None
+    try:
+        rels = json.loads(out[out.index("["):])
+    except ValueError:
+        return None
+    for r in sorted(rels, key=lambda r: r.get("createdAt", ""), reverse=True):
+        tag = r.get("tagName", "")
+        if tag.startswith("mobile-v"):
+            info = release_info(ctx, gh, tag)
+            if info and release_is_good(info, api_url):
+                return tag
+    return None
+
+
+def find_dispatched_run(ctx: Ctx, gh: str, since: float) -> str | None:
+    """The run that `gh workflow run` just started. GitHub takes a few seconds to list it."""
+    for _ in range(12):
+        code, out = ctx.output([gh, "run", "list", "-R", ctx.repo, "--workflow", "mobile-release.yml",
+                                "--event", "workflow_dispatch", "--limit", "5",
+                                "--json", "databaseId,createdAt,status"])
+        if code == 0:
+            try:
+                runs = json.loads(out[out.index("["):])
+            except ValueError:
+                runs = []
+            for r in runs:
+                created = r.get("createdAt", "")
+                try:
+                    t = datetime.fromisoformat(created.replace("Z", "+00:00")).timestamp()
+                except ValueError:
+                    continue
+                if t >= since - 60:
+                    return str(r["databaseId"])
+        time.sleep(5)
+    return None
+
+
+def running_release_build(ctx: Ctx, gh: str) -> str | None:
+    code, out = ctx.output([gh, "run", "list", "-R", ctx.repo, "--workflow", "mobile-release.yml",
+                            "--limit", "5", "--json", "databaseId,status"])
+    if code != 0:
+        return None
+    try:
+        runs = json.loads(out[out.index("["):])
+    except ValueError:
+        return None
+    for r in runs:
+        if r.get("status") in ("queued", "in_progress", "waiting", "pending", "requested"):
+            return str(r["databaseId"])
+    return None
+
+
 def step_release(ctx: Ctx) -> Result:
-    """Run the mobile release workflow. GitHub builds the APK and puts it on the Releases page."""
-    tag = f"mobile-v{app_version()}"
+    """Build the APK on GitHub, wait for it, and download it to this PC."""
     api_url = f"https://{site_address(ctx)}"
     gh = gh_ready(ctx)
     if not gh:
+        tag = f"mobile-v{app_version()}"
         if ctx.state.get("released_for") == api_url:
             return already(f"you started the {tag} build")
         todo = [f"github.com/{ctx.repo} > Actions > mobile release > Run workflow, branch main, tag {tag}",
@@ -1313,42 +1412,96 @@ def step_release(ctx: Ctx) -> Result:
             return done()
         return yours("the phone app hasn't been built yet", todo)
 
-    code, out = ctx.output([gh, "release", "view", tag, "-R", ctx.repo, "--json", "tagName,body,isPrerelease,url"])
-    if code == 0:
-        try:
-            info = json.loads(out)
-        except ValueError:
-            info = {}
-        if info.get("isPrerelease"):
-            warn(f"{tag} is a pre-release, built without a server address")
-        elif api_url not in (info.get("body") or ""):
-            warn(f"{tag} was built for a different address than {api_url}")
-        else:
+    code, out = ctx.output([gh, "variable", "list", "-R", ctx.repo, "--json", "name,value"])
+    if code == 0 and api_url not in out and not ctx.dry:
+        return stop("the app variables on GitHub don't point at this shop yet", ["Run the app-settings step first"])
+
+    run_id = running_release_build(ctx, gh)
+    tag = ctx.state.get("release_tag", "")
+    if run_id:
+        say("A mobile release build is already running, so this waits for that one")
+    else:
+        tag, built = pick_release_tag(ctx, gh, api_url)
+        if built:
             ctx.remember("released_for", api_url)
-            return already(f"{tag} is on {info.get('url', 'the Releases page')}")
-        return yours(f"{tag} already exists",
-                     [f"Bump \"version\" in mobile/app.json past {app_version()}, push it, and run this again"])
+            ctx.remember("release_tag", tag)
+            apk = fetch_apk(ctx, gh, tag)
+            return already(f"{tag} is built for {api_url}" + (f", APK at {apk}" if apk else ""))
+        started = time.time()
+        ctx.run([gh, "workflow", "run", "mobile-release.yml", "-R", ctx.repo, "--ref", "main", "-f", f"tag={tag}"])
+        if ctx.dry:
+            would(f"wait for the build, then download the APK to {downloads_dir()}")
+            return done()
+        did(f"started the {tag} build")
+        ctx.remember("release_tag", tag)
+        run_id = find_dispatched_run(ctx, gh, started)
 
-    code, out = ctx.output([gh, "variable", "list", "-R", ctx.repo, "--json", "name"])
-    if code == 0 and "EXPO_PUBLIC_API_URL" not in out and not ctx.dry:
-        return stop("the app variables aren't on GitHub yet", ["Run the app-settings step first"])
+    page = f"https://github.com/{ctx.repo}/actions/workflows/mobile-release.yml"
+    if not run_id:
+        return yours("the build started but GitHub hasn't listed it yet",
+                     [f"Watch it at {page}, then run `python scripts/golive.py --only release` to download the APK"])
+    if ctx.args.no_wait:
+        return yours("the APK is building",
+                     [f"Watch it at {page}, then run `python scripts/golive.py --only release` to download the APK"])
 
-    runs = ctx.output([gh, "run", "list", "-R", ctx.repo, "--workflow", "mobile-release.yml",
-                       "--json", "status,displayTitle", "--limit", "5"])[1]
-    if '"in_progress"' in runs or '"queued"' in runs:
-        return already("a mobile release build is already running")
+    say("Building the APK on GitHub. It takes 20 to 40 minutes; leave this window open")
+    say("(or press Ctrl+C and run `python scripts/golive.py --only release` later to pick it up)")
+    watch = ctx.run([gh, "run", "watch", run_id, "-R", ctx.repo, "--exit-status", "--interval", "30"],
+                    check=False, changes=False, timeout=90 * 60)
+    if watch.returncode != 0:
+        code, log = ctx.output([gh, "run", "view", run_id, "-R", ctx.repo, "--log-failed"], timeout=120)
+        tail = "\n".join(log.strip().splitlines()[-40:])
+        if tail:
+            say(tail)
+        return stop("the APK build failed",
+                    [f"The log is at https://github.com/{ctx.repo}/actions/runs/{run_id}. "
+                     "Send the lines above, fix, and run `python scripts/golive.py --only release` again"])
 
-    # The workflow file lives on main (it came in with the mobile release work).
-    ctx.run([gh, "workflow", "run", "mobile-release.yml", "-R", ctx.repo, "--ref", "main", "-f", f"tag={tag}"])
-    if ctx.dry:
-        return done()
-    did(f"started the {tag} build. It takes 20 to 40 minutes")
-    say(f"Watch it at https://github.com/{ctx.repo}/actions/workflows/mobile-release.yml")
+    # The run doesn't name its tag, so take the newest release built for this address.
+    tag = newest_release_for(ctx, gh, api_url) or tag
+    if not tag:
+        return yours("the APK is built but its release wasn't found",
+                     [f"Get it from https://github.com/{ctx.repo}/releases"])
     ctx.remember("released_for", api_url)
-    todo = [f"When it's done, on the phone open github.com/{ctx.repo}/releases, download "
-            f"the-bazaar-{app_version()}.apk and install it (allow installs from this source when asked)",
-            "Riders: allow location all the time, and set battery to Unrestricted for the app"]
-    return yours("the APK is building", todo)
+    ctx.remember("release_tag", tag)
+    apk = fetch_apk(ctx, gh, tag)
+    if not apk:
+        return yours("the APK is built but didn't download",
+                     [f"Get it from https://github.com/{ctx.repo}/releases/tag/{tag}"])
+    did(f"the APK is on https://github.com/{ctx.repo}/releases/tag/{tag}")
+    you(f"On each phone, open github.com/{ctx.repo}/releases/tag/{tag} and install the .apk "
+        "(or send them the copy in your Downloads folder). Allow installs from this source when Android asks")
+    you("Riders: allow location all the time, and set battery to Unrestricted for the app")
+    return done(f"APK downloaded to {apk}")
+
+
+def fetch_apk(ctx: Ctx, gh: str, tag: str) -> Path | None:
+    """Download the release's APK and check it against its .sha256 file."""
+    dest = downloads_dir()
+    proc = ctx.run([gh, "release", "download", tag, "-R", ctx.repo, "-D", str(dest),
+                    "-p", "*.apk", "-p", "*.apk.sha256", "--clobber"], check=False, quiet=True, capture=True)
+    if ctx.dry:
+        return dest / f"the-bazaar-{app_version()}.apk"
+    if proc.returncode != 0:
+        warn(((proc.stderr or proc.stdout or "").strip() or "gh release download failed")[-300:])
+        return None
+    info = release_info(ctx, gh, tag) or {}
+    names = [a.get("name", "") for a in info.get("assets") or []]
+    apk_name = next((n for n in names if n.endswith(".apk")), "")
+    apk = dest / apk_name
+    if not apk_name or not apk.exists():
+        return None
+    sums = dest / f"{apk_name}.sha256"
+    if sums.exists():
+        expected = sums.read_text(encoding="utf-8").split()[0].lower()
+        actual = hashlib.sha256(apk.read_bytes()).hexdigest()
+        sums.unlink(missing_ok=True)
+        if expected != actual:
+            apk.unlink(missing_ok=True)
+            warn("the downloaded APK didn't match its checksum, so it was deleted")
+            return None
+        ok("checksum matches")
+    return apk
 
 
 def step_keep_awake(ctx: Ctx) -> Result:
@@ -1463,7 +1616,7 @@ STEPS = [
     Step("console", "Prices and the till in the admin console", step_console),
     Step("app-settings", "Phone app settings on GitHub", step_app_settings),
     Step("signing-key", "App signing key", step_signing_key),
-    Step("release", "Build the Android app", step_release),
+    Step("release", "Build the Android app and download it", step_release),
     Step("keep-awake", "Keep the PC awake", step_keep_awake),
     Step("backup", "Back up the database", step_backup),
     Step("schedule-backup", "Weekly backup", step_schedule_backup),
@@ -1513,6 +1666,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--admin-email", help="the email you sign in to the shop with")
     parser.add_argument("--signing-key", action="store_true", help="make the app signing key without asking")
     parser.add_argument("--repo", help="GitHub repo, owner/name (read from git by default)")
+    parser.add_argument("--no-wait", action="store_true",
+                        help="start the APK build without waiting for it (run --only release later to download it)")
     args = parser.parse_args(argv)
     if args.command == "backup":
         args.yes = True
