@@ -381,6 +381,12 @@ def check_database_url(url: str) -> tuple[str, list[str]]:
     """Tidy the session pooler line and say what's wrong with it, if anything."""
     problems = []
     url = url.strip().strip('"').strip("'")
+    # A password with @ : / ? # % or spaces breaks the line unless it's
+    # percent-encoded. Do that here so nobody has to reset their password.
+    m = re.match(r"(postgres(?:ql)?://)([^:/@]+):(.*)@([^@\s]+:\d+/.*)$", url)
+    if m and (m.group(3) != urllib.parse.quote(urllib.parse.unquote(m.group(3)), safe="")):
+        password = urllib.parse.quote(urllib.parse.unquote(m.group(3)), safe="")
+        url = f"{m.group(1)}{m.group(2)}:{password}@{m.group(4)}"
     if url and "sslmode=" not in url:
         url += ("&" if "?" in url else "?") + "sslmode=require"
     if re.search(r"\s", url):
@@ -690,6 +696,11 @@ def step_env(ctx: Ctx) -> Result:
                 bad(f"DATABASE_URL in .env: {p}")
             say("Paste the line again, fixed. Your password goes where [YOUR-PASSWORD] was, with no brackets.")
         url = ctx.ask("Session pooler line (Connect > Session pooler), with your password in place of [YOUR-PASSWORD]")
+        if url and not re.match(r"postgres(ql)?://", url):
+            # Only the password was pasted. Put it into the line we already have.
+            m = re.match(r"(postgres(?:ql)?://[^:/@]+:).*@([^@\s]+:\d+/.*)$", db_now or "")
+            if m:
+                url = m.group(1) + urllib.parse.quote(url, safe="") + "@" + m.group(2)
         if url:
             updates["DATABASE_URL"] = url
 
