@@ -383,6 +383,8 @@ def check_database_url(url: str) -> tuple[str, list[str]]:
     url = url.strip().strip('"').strip("'")
     if url and "sslmode=" not in url:
         url += ("&" if "?" in url else "?") + "sslmode=require"
+    if re.search(r"\s", url):
+        problems.append("there's a space in it. The whole line has to be one piece, with no spaces")
     if not re.match(r"postgres(ql)?://", url):
         problems.append("it should start with postgresql://")
     if "YOUR-" in url.upper() and "PASSWORD" in url.upper():
