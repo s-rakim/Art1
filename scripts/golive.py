@@ -679,7 +679,12 @@ def step_env(ctx: Ctx) -> Result:
         key = ctx.ask("Legacy JWT secret (Project Settings > JWT Keys). Press Enter if the project uses the new signing keys")
         if key:
             updates["SUPABASE_JWT_SECRET"] = key
-    if is_unset(env.get("DATABASE_URL")):
+    db_now = env.get("DATABASE_URL", "")
+    if is_unset(db_now) or check_database_url(db_now)[1]:
+        if not is_unset(db_now):
+            for p in check_database_url(db_now)[1]:
+                bad(f"DATABASE_URL in .env: {p}")
+            say("Paste the line again, fixed. Your password goes where [YOUR-PASSWORD] was, with no brackets.")
         url = ctx.ask("Session pooler line (Connect > Session pooler), with your password in place of [YOUR-PASSWORD]")
         if url:
             updates["DATABASE_URL"] = url
