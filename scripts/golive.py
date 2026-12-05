@@ -280,7 +280,11 @@ class CommandFailed(Exception):
 
 
 def _quote(arg: str) -> str:
-    return f'"{arg}"' if (" " in arg or not arg) else arg
+    """Only for showing a command. The command itself is passed as a list."""
+    if IS_WINDOWS:
+        return subprocess.list2cmdline([arg])
+    import shlex
+    return shlex.quote(arg)
 
 
 def which(name: str) -> str | None:
@@ -817,15 +821,26 @@ def step_override(ctx: Ctx) -> Result:
 
 def step_config(ctx: Ctx) -> Result:
     """Ask Docker to read .env and both compose files. It says nothing when all is well."""
+    if ctx.dry and not ENV_FILE.exists():
+        would("check the settings with docker compose config -q once .env exists")
+        return done()
     code, out = ctx.output(compose() + ["config", "-q"])
     if code == 0:
         return already("Docker can read every setting")
     for line in out.strip().splitlines()[-5:]:
         bad(line)
-    hint = "That line in .env is still empty." if "missing a value" in out else \
-        "Check the spacing in compose.override.yml, or update Docker Desktop." if ("yaml" in out or "reset" in out) else \
-        "See the message above."
-    return stop("Docker can't read the settings", [hint])
+    empty = []
+    for name in re.findall(r"required variable (\w+)|\b(\w+)\b variable is not set|set (\w+) in \.env", out):
+        name = next(n for n in name if n)
+        if name not in empty:
+            empty.append(name)
+    if empty:
+        hints = [f"{name} in .env is empty. Fill it in, or run this again to be asked" for name in empty]
+    elif "yaml" in out or "reset" in out:
+        hints = ["Check the spacing in compose.override.yml, or update Docker Desktop (it needs Compose 2.24+)"]
+    else:
+        hints = ["See the message above"]
+    return stop("Docker can't read the settings", hints)
 
 
 def running_services(ctx: Ctx) -> dict[str, str]:
@@ -1079,6 +1094,11 @@ def step_app_settings(ctx: Ctx) -> Result:
         "EXPO_PUBLIC_SUPABASE_URL": env.get("SUPABASE_URL", "").rstrip("/"),
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": env.get("SUPABASE_ANON_KEY", ""),
     }
+    missing = [k for k, v in wanted.items()
+               if not v or is_unset(v) or v == "https://"]
+    if missing:
+        return stop("the app settings would be empty",
+                    ["Finish .env first (the env step). Missing: " + ", ".join(missing)])
     gh = gh_ready(ctx)
     if not gh:
         todo = [f"github.com/{ctx.repo} > Settings > Secrets and variables > Actions > Variables > "
@@ -1502,7 +1522,8 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print(_paint("1", "Summary"))
     for step, result in results:
-        print(f"  {step.name:<16} {result.status}")
+        status = "would do" if (ctx.dry and result.status == Result.DONE) else result.status
+        print(f"  {step.name:<16} {status}")
     if stopped_at:
         rest = [s.name for s in steps[steps.index(stopped_at) + 1:]]
         if rest:
@@ -1517,6 +1538,9 @@ def main(argv: list[str] | None = None) -> int:
     print()
     if stopped_at and not ctx.dry:
         print(f"Run it again when that's sorted: python scripts/golive.py --from {stopped_at.name}")
+        return 1
+    if ctx.dry and any(r.status == Result.STOP for _, r in results):
+        print("A real run would stop at the first step marked stopped.")
         return 1
     if not todo and not ctx.dry and args.command != "backup":
         address = site_address(ctx)
