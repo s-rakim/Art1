@@ -905,6 +905,9 @@ def step_start(ctx: Ctx) -> Result:
 
 
 def _start_hints(log: str) -> list[str]:
+    if "\\r" in log or "bash\r" in log:
+        return ["Git checked the files out with Windows line endings. In the bazaar folder run "
+                "`git rm -r --cached -q .` then `git reset --hard`, and run this again"]
     if "password authentication failed" in log:
         return ["DATABASE_URL has the wrong password or user. Fix it in .env and run this again"]
     if "connection refused" in log or "unreachable" in log:
