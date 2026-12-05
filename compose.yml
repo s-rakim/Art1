@@ -172,7 +172,7 @@ services:
         frontend: ./frontend
         brandkit: ./clients/brand
     environment:
-      AllowedHosts: "${SITE_DOMAIN};hub;localhost"
+      AllowedHosts: "${SITE_DOMAIN};hub;localhost;127.0.0.1"
       Hub__ApiUrl: http://api:8000/
       Hub__SupabaseUrl: ${SUPABASE_URL}
       Hub__SupabaseAnonKey: ${SUPABASE_ANON_KEY}

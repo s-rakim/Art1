@@ -813,7 +813,7 @@ services:
   caddy:
     environment:
       SITE_DOMAIN: ":80"
-    ports: !reset ["{port}:80"]
+    ports: !override ["{port}:80"]
 """
 
 
@@ -828,7 +828,7 @@ def step_override(ctx: Ctx) -> Result:
     wanted = OVERRIDE_TEMPLATE.format(port=ctx.port)
     if OVERRIDE_FILE.exists():
         current = OVERRIDE_FILE.read_text(encoding="utf-8")
-        if f'"{ctx.port}:80"' in current and '":80"' in current:
+        if f'!override ["{ctx.port}:80"]' in current and '":80"' in current:
             return already(f"compose.override.yml is there (port {ctx.port})")
         if "golive.py" not in current:
             warn("compose.override.yml was written by hand. Replacing it with the script's version")
