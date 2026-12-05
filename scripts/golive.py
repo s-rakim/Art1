@@ -1069,8 +1069,8 @@ def step_admin(ctx: Ctx) -> Result:
         would(f"check {email} has signed up, then run make-admin {email}")
         return done()
     for _ in range(3):
-        if state in ("user", "vendor", "rider", "signed-up"):
-            break
+        if state not in ("none", "unconfirmed", "unknown"):
+            break  # any role (customer, vendor, rider...) or signed up without a profile yet
         if state == "unknown":
             return stop("couldn't ask the API about accounts", ["Check `docker compose ps` shows api as Up"])
         if state == "unconfirmed":
