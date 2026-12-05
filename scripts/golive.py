@@ -706,6 +706,10 @@ def step_env(ctx: Ctx) -> Result:
     if anon and anon == service:
         problems.append("the anon key and the service role key are the same. Copy the service_role one again")
 
+    if ctx.yes and not ctx.dry:
+        for key, label in (("TIME_ZONE", "time zone"), ("MAP_CENTER", "map centre")):
+            if key in updates:
+                warn(f"used the default {label}, {updates[key]}. Change {key} in .env if the shop isn't there")
     if updates:
         names = ", ".join(updates)
         if ctx.dry:
