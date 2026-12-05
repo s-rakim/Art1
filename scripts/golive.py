@@ -385,7 +385,9 @@ def check_database_url(url: str) -> tuple[str, list[str]]:
         url += ("&" if "?" in url else "?") + "sslmode=require"
     if not re.match(r"postgres(ql)?://", url):
         problems.append("it should start with postgresql://")
-    if "[" in url or "]" in url:
+    if "YOUR-" in url.upper() and "PASSWORD" in url.upper():
+        problems.append("it still says YOUR-PASSWORD. Put your real database password there, with no brackets")
+    elif "[" in url or "]" in url:
         problems.append("the square brackets around the password need to go")
     if ":6543/" in url:
         problems.append("that's the transaction pooler (6543). Copy the Session pooler line, port 5432")
