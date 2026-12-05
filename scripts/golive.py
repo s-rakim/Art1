@@ -1094,11 +1094,13 @@ def step_app_settings(ctx: Ctx) -> Result:
         "EXPO_PUBLIC_SUPABASE_URL": env.get("SUPABASE_URL", "").rstrip("/"),
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": env.get("SUPABASE_ANON_KEY", ""),
     }
-    missing = [k for k, v in wanted.items()
+    source = {"EXPO_PUBLIC_API_URL": "SITE_DOMAIN", "EXPO_PUBLIC_SUPABASE_URL": "SUPABASE_URL",
+              "EXPO_PUBLIC_SUPABASE_ANON_KEY": "SUPABASE_ANON_KEY"}
+    missing = [source[k] for k, v in wanted.items()
                if not v or is_unset(v) or v == "https://"]
     if missing:
         return stop("the app settings would be empty",
-                    ["Finish .env first (the env step). Missing: " + ", ".join(missing)])
+                    ["Fill in " + ", ".join(missing) + " in .env first (the env step)"])
     gh = gh_ready(ctx)
     if not gh:
         todo = [f"github.com/{ctx.repo} > Settings > Secrets and variables > Actions > Variables > "
@@ -1293,11 +1295,13 @@ def step_release(ctx: Ctx) -> Result:
     if '"in_progress"' in runs or '"queued"' in runs:
         return already("a mobile release build is already running")
 
+    # The workflow file lives on main (it came in with the mobile release work).
     ctx.run([gh, "workflow", "run", "mobile-release.yml", "-R", ctx.repo, "--ref", "main", "-f", f"tag={tag}"])
-    if not ctx.dry:
-        did(f"started the {tag} build. It takes 20 to 40 minutes")
-        say(f"Watch it at https://github.com/{ctx.repo}/actions/workflows/mobile-release.yml")
-        ctx.remember("released_for", api_url)
+    if ctx.dry:
+        return done()
+    did(f"started the {tag} build. It takes 20 to 40 minutes")
+    say(f"Watch it at https://github.com/{ctx.repo}/actions/workflows/mobile-release.yml")
+    ctx.remember("released_for", api_url)
     todo = [f"When it's done, on the phone open github.com/{ctx.repo}/releases, download "
             f"the-bazaar-{app_version()}.apk and install it (allow installs from this source when asked)",
             "Riders: allow location all the time, and set battery to Unrestricted for the app"]
