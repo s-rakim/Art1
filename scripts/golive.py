@@ -1046,6 +1046,9 @@ print("ACCOUNT=" + asyncio.run(main(sys.argv[1])))
 def account_state(ctx: Ctx, email: str) -> str:
     code, out = ctx.output(compose() + ["exec", "-T", "api", "python", "-c", ACCOUNT_QUERY, email])
     m = re.search(r"ACCOUNT=(\S+)", out)
+    if not m:
+        for line in out.strip().splitlines()[-3:]:
+            bad(line)
     return m.group(1) if m else "unknown"
 
 
@@ -1412,7 +1415,10 @@ def step_backup(ctx: Ctx) -> Result:
     # The container names the file by its own clock, which is UTC.
     newest = max(backup_dir().glob("bazaar-*.sql.gz"), key=lambda p: p.stat().st_mtime, default=None)
     if proc.returncode != 0 or not newest or newest.stat().st_size < 100:
-        return stop("the backup didn't work", ["Read the message above. DATABASE_URL in .env is the usual cause"])
+        return stop("the backup didn't work", [
+            "If it says 'max clients reached', the shop is using every connection Supabase's session pooler "
+            "allows. Lower DB_POOL_MAX in .env, run `docker compose up -d`, and try again",
+            "Otherwise read the message above. DATABASE_URL in .env is the usual cause"])
     did(f"backed up to {newest}")
     say("Copy that folder somewhere off the PC now and then. Product photos live in Supabase, not in this file.")
     return done()

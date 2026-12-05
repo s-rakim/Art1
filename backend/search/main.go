@@ -41,7 +41,12 @@ func main() {
 		slog.Error("bad DATABASE_URL", "err", err)
 		os.Exit(1)
 	}
+	// Supabase's session pooler shares a small number of connections
+	// between every service, so keep this one's share small.
 	cfg.MaxConns = 4
+	if n, err := strconv.Atoi(os.Getenv("DB_POOL_MAX")); err == nil && n > 0 {
+		cfg.MaxConns = int32(n)
+	}
 	// Works through Supabase's transaction pooler too.
 	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
