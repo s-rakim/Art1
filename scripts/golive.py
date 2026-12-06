@@ -951,27 +951,62 @@ def _start_hints(log: str) -> list[str]:
     return ["Look at the messages above, or run `docker compose logs api --tail 50`"]
 
 
+def live_address(ctx: Ctx) -> str:
+    """The name Tailscale gives this PC right now. A rename in the admin page changes it."""
+    status = tailscale_status(ctx) if which("tailscale") else {}
+    name = (status.get("Self", {}).get("DNSName") or "").rstrip(".").lower()
+    return name or site_address(ctx)
+
+
+def funnel_hosts(ctx: Ctx) -> dict:
+    """Which names Funnel serves, and whether each one is passed to our port.
+
+    Tailscale keeps the serve config under the name the PC had when Funnel was
+    switched on. After a rename it still says "on", but for the old name only.
+    """
+    ts = which("tailscale")
+    if not ts:
+        return {}
+    code, out = ctx.output([ts, "funnel", "status", "--json"])
+    if code != 0 or "{" not in out:
+        return {}
+    try:
+        data = json.loads(out[out.index("{"):])
+    except ValueError:
+        return {}
+    hosts = {}
+    for hostport, allowed in (data.get("AllowFunnel") or {}).items():
+        if not allowed:
+            continue
+        host = hostport.rsplit(":", 1)[0].rstrip(".").lower()
+        web = json.dumps((data.get("Web") or {}).get(hostport, {}))
+        hosts[host] = f":{ctx.port}" in web
+    return hosts
+
+
 def funnel_on(ctx: Ctx) -> bool:
+    hosts = funnel_hosts(ctx)
+    if hosts:
+        return bool(hosts.get(live_address(ctx)))
     ts = which("tailscale")
     if not ts:
         return False
-    code, out = ctx.output([ts, "funnel", "status", "--json"])
-    if code == 0 and "{" in out:
-        try:
-            data = json.loads(out[out.index("{"):])
-        except ValueError:
-            data = {}
-        proxies = json.dumps(data.get("Web", {}))
-        return any(data.get("AllowFunnel", {}).values()) and f":{ctx.port}" in proxies
+    # Older Tailscale without --json: only the plain text to go on.
     code, out = ctx.output([ts, "funnel", "status"])
-    return "Funnel on" in out and f":{ctx.port}" in out
+    address = live_address(ctx)
+    return "Funnel on" in out and f":{ctx.port}" in out and (not address or address in out)
 
 
 def step_funnel(ctx: Ctx) -> Result:
     """tailscale funnel --bg PORT, so phones on mobile data can reach the shop."""
     if funnel_on(ctx):
-        return already(f"Funnel is passing https://{site_address(ctx)} to port {ctx.port}")
+        return already(f"Funnel is passing https://{live_address(ctx)} to port {ctx.port}")
     ts = which("tailscale") or "tailscale"
+    address = live_address(ctx)
+    stale = [h for h in funnel_hosts(ctx) if h != address]
+    if stale:
+        warn(f"Funnel is still set up for {', '.join(stale)}, not {address}. Clearing that first")
+        ctx.run([ts, "funnel", "reset"], check=False)
     say("The first time, Tailscale prints a link to switch Funnel on for your account. Open it, then come back.")
     # The first time, tailscale waits until Funnel is enabled in the browser,
     # so don't let it hang forever.
@@ -979,14 +1014,14 @@ def step_funnel(ctx: Ctx) -> Result:
     if ctx.dry:
         return done()
     if proc.returncode == 0 and funnel_on(ctx):
-        did("Funnel is on. It stays on after a restart")
+        did(f"Funnel is on for https://{address}. It stays on after a restart")
         return done()
     if ctx.wait_for_you("If it gave you a link, open it and enable Funnel."):
         proc = ctx.run([ts, "funnel", "--bg", str(ctx.port)], check=False)
         if proc.returncode == 0 and funnel_on(ctx):
-            did("Funnel is on")
+            did(f"Funnel is on for https://{address}")
             return done()
-    return stop("Funnel isn't on", [f"Run `tailscale funnel --bg {ctx.port}` and follow the link it prints"])
+    return stop("Funnel isn't on", [f"Run `tailscale funnel reset`, then `tailscale funnel --bg {ctx.port}` and follow the link it prints"])
 
 
 def step_check(ctx: Ctx) -> Result:
