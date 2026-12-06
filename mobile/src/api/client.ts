@@ -17,16 +17,19 @@ export class ApiError extends Error {
   }
 }
 
+// Both hooks change nothing they hand back, so they return nothing. openapi-fetch
+// checks anything returned with `instanceof Request` / `instanceof Response`, and
+// on Android the response comes from Expo's fetch, which is not the global
+// Response class. Returning it failed every call with "onResponse: must return
+// new Response() when modifying the response".
 const auth: Middleware = {
   async onRequest({ request }) {
     const token = await accessToken();
     if (token) request.headers.set('Authorization', `Bearer ${token}`);
-    return request;
   },
   async onResponse({ response }) {
     // A revoked or expired session: drop it so the app returns to the login screen.
     if (response.status === 401) await supabase.auth.signOut({ scope: 'local' });
-    return response;
   },
 };
 
