@@ -3,7 +3,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
-const part = (h: number) => (h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
+// No "Good night" for the small hours: it reads like a goodbye, so late night stays "Good evening".
+const part = (h: number) => (h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 18 ? "Good afternoon" : "Good evening");
 
 /** First word of a name, tidied up, and only if it looks like a name. */
 function firstName(full: unknown): string | null {

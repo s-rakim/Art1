@@ -20,6 +20,16 @@ MAX_ADDRESSES = 20
 MAX_WISHLIST = 500
 
 
+def _first_name(full_name: str | None) -> str | None:
+    """First word of the profile name, capitalised, for "Good evening, Malcolm".
+    None when there's no name, so the apps fall back to the plain greeting."""
+    first = (full_name or "").split()
+    if not first:
+        return None
+    name = first[0][:40]
+    return name[0].upper() + name[1:]
+
+
 async def _me(conn: asyncpg.Connection, user_id: uuid.UUID) -> dict:
     p = await conn.fetchrow(
         """select p.id, p.email, p.full_name, p.avatar_url, p.role, p.signup_as, r.status as rider_status
@@ -27,8 +37,7 @@ async def _me(conn: asyncpg.Connection, user_id: uuid.UUID) -> dict:
         user_id,
     )
     store = await conn.fetchrow("select id, slug, name, status from stores where owner_id = $1", user_id)
-    first = (p["full_name"] or "").split()
-    return {**dict(p), "first_name": first[0] if first else None, "home": HOME.get(p["role"], "/"),
+    return {**dict(p), "first_name": _first_name(p["full_name"]), "home": HOME.get(p["role"], "/"),
             "store": dict(store) if store else None}
 
 

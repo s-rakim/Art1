@@ -32,7 +32,8 @@
     private static string Greeting(ClaimsPrincipal user)
     {
         var hour = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.Local).Hour;
-        var part = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+        // Before 5am still counts as the evening.
+        var part = hour is >= 5 and < 12 ? "Good morning" : hour is >= 12 and < 18 ? "Good afternoon" : "Good evening";
         var name = user.FindFirstValue(HubClaims.FirstName);
         return string.IsNullOrEmpty(name) ? part : $"{part}, {name}";
     }

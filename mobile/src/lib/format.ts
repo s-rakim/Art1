@@ -35,7 +35,8 @@ export function shortDate(iso: string | null | undefined): string {
 
 export function greeting(firstName?: string | null): string {
   const h = new Date().getHours();
-  const part = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  // Before 5am is still the evening; "Good night" would sound like a goodbye.
+  const part = h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 18 ? 'Good afternoon' : 'Good evening';
   return firstName ? `${part}, ${firstName}` : part;
 }
 

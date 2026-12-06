@@ -68,7 +68,8 @@ def status_tone(status) -> str:
 @register.simple_tag
 def greeting(me) -> str:
     hour = timezone.localtime().hour
-    part = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
+    # Before 5am still counts as the evening, not "Good night", which sounds like a goodbye.
+    part = "Good morning" if 5 <= hour < 12 else "Good afternoon" if 12 <= hour < 18 else "Good evening"
     name = (me or {}).get("first_name") or ""
     return f"{part}, {name}" if name else part
 
