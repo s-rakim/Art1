@@ -21,11 +21,8 @@ import {
   NavigationMenuTrigger,
   navigationMenuTriggerStyle,
 } from "./ui/navigation-menu-1";
-import { RandomLetterSwap } from "./ui/random-letter-swap";
 
 export type Department = { href: string; label: string };
-
-const swap = (label: string) => <RandomLetterSwap label={label} staggerDuration={0.025} transition={{ duration: 0.6, type: "spring" }} />;
 
 /**
  * The site's main menu, in the blue header. Shop and Sell for everyone; Vendor, Rider and Admin
@@ -61,12 +58,12 @@ export function SiteNav({ departments }: { departments: Department[] }) {
       <NavigationMenu value={wide} onValueChange={take(setWide)} aria-label="Main" className="hidden h-full lg:flex">
         <NavigationMenuList>
           <NavigationMenuItem value="shop">
-            <NavigationMenuTrigger data-current={shopping ? "" : undefined} className="data-[current]:bg-white/15">{swap("Shop")}</NavigationMenuTrigger>
+            <NavigationMenuTrigger data-current={shopping ? "" : undefined} className="data-[current]:bg-white/15">Shop</NavigationMenuTrigger>
             <NavigationMenuContent>{shopPanel}</NavigationMenuContent>
           </NavigationMenuItem>
           {sellPanel && (
             <NavigationMenuItem value="sell">
-              <NavigationMenuTrigger data-current={path.startsWith("/sell") ? "" : undefined} className="data-[current]:bg-white/15">{swap("Sell")}</NavigationMenuTrigger>
+              <NavigationMenuTrigger data-current={path.startsWith("/sell") ? "" : undefined} className="data-[current]:bg-white/15">Sell</NavigationMenuTrigger>
               <NavigationMenuContent>{sellPanel}</NavigationMenuContent>
             </NavigationMenuItem>
           )}
@@ -82,13 +79,13 @@ export function SiteNav({ departments }: { departments: Department[] }) {
                       active={inArea(a)}
                       className={cn(navigationMenuTriggerStyle(), "p-0 px-3 data-[active]:bg-white/15 data-[active]:text-background-plain-text")}
                     >
-                      {swap(a.label)}
+                      {a.label}
                     </NavigationMenuLink>
                   </NavigationMenuItem>
                 );
               return (
                 <NavigationMenuItem key={a.key} value={a.key}>
-                  <NavigationMenuTrigger data-current={inArea(a) ? "" : undefined} className="data-[current]:bg-white/15">{swap(a.label)}</NavigationMenuTrigger>
+                  <NavigationMenuTrigger data-current={inArea(a) ? "" : undefined} className="data-[current]:bg-white/15">{a.label}</NavigationMenuTrigger>
                   <NavigationMenuContent>
                     <AreaPanel area={a} path={path} />
                   </NavigationMenuContent>
@@ -105,7 +102,7 @@ export function SiteNav({ departments }: { departments: Department[] }) {
           <NavigationMenuItem value="all">
             <NavigationMenuTrigger aria-label="Menu" className="px-2.5 sm:px-3">
               <Grid size={20} />
-              <span className="hidden sm:inline">{swap("Menu")}</span>
+              <span className="hidden sm:inline">Menu</span>
             </NavigationMenuTrigger>
             <NavigationMenuContent className="max-h-[calc(100dvh-70px)] overflow-y-auto overscroll-contain sm:w-[min(560px,calc(100vw-40px))]">
               {shopPanel}
