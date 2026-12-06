@@ -326,6 +326,14 @@ It goes in this order, and checks each step before doing it, so running it again
 
 Useful options: `--only start,funnel` or `--from admin` to run part of it, `--skip signing-key`, `--yes` to run without stopping to ask (anything that needs you is listed at the end), `--port 8081` if something else has 8080, `--rebuild` after changing `.env`, and `python scripts/golive.py backup` for a single backup.
 
+To change someone's role from the bazaar folder, once they've signed up:
+
+```bash
+python scripts/golive.py role someone@example.com seller   # or customer, or admin
+```
+
+It runs `python -m app.cli set-role` in the API container and they get the new screens after signing out and back in. Riders are still hired from Admin > Riders, because hiring sets up their rider record as well.
+
 Your answers that aren't secret (the address, your email, what you've ticked off) are kept in `.golive.json` next to `compose.yml`. Secrets only ever go in `.env`, and the Supabase access token isn't saved at all. Both files stay out of git.
 
 Moving from Tailscale to your own domain later (section 16 of the guide) isn't in the script, because it needs router changes only you can make.
