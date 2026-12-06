@@ -45,6 +45,7 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg | null>(() => {
+    if (params.get("exists")) return { kind: "info", text: "There's already an account for that email address. Log in with its password, or use the sign-in link below if you've forgotten it." };
     if (params.get("created")) return { kind: "ok", text: "Your account is ready. Log in to start shopping." };
     if (params.get("applied") === "rider") return { kind: "info", text: "Email confirmed. Log in once to send your application to the market team." };
     return null;
@@ -164,9 +165,24 @@ export function SignupForm() {
         emailRedirectTo: `${window.location.origin}${loginUrl("created=1")}`,
       },
     });
-    if (error && error.status !== 422) {
+    // Supabase won't say outright that an email is taken. With "Confirm email" on it answers with
+    // a stand-in user that has no identities and sends nothing; with it off it answers 422.
+    // Either way no link is coming, so say so and send them to log in instead.
+    const taken = error?.status === 422 || (!error && !data?.session && data?.user?.identities?.length === 0);
+    if (taken) {
       setBusy(false);
-      return setMsg({ kind: "error", text: "Couldn't create the account. Check the details and try again." });
+      router.replace(loginUrl(`exists=1&email=${encodeURIComponent(email.trim())}`));
+      return;
+    }
+    if (error) {
+      setBusy(false);
+      const limited = error.status === 429 || /rate limit/i.test(error.message);
+      return setMsg({
+        kind: "error",
+        text: limited
+          ? "We can't send confirmation emails right now because too many went out in the last hour. Try again in an hour, or ask the market team to confirm your account."
+          : "Couldn't create the account. Check the details and try again.",
+      });
     }
     if (data?.session && !vendor) {
       // Email confirmation is off on this project: a new shopper goes straight to the shop.

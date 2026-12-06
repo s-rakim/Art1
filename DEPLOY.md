@@ -46,7 +46,12 @@ Allow about an hour the first time.
    address.
 4. **Authentication > Emails > SMTP.** Supabase's built-in mailer only sends
    a handful of emails an hour, which is fine for testing and not for a shop.
-   Before launch, plug in an SMTP provider (Resend, Postmark, Brevo, SES).
+   Before launch, plug in an SMTP provider. Gmail works for a small shop
+   (about 500 emails a day): make an app password at
+   myaccount.google.com/apppasswords, then `python scripts/golive.py --only smtp`
+   sets it in Supabase for you, or fill in host `smtp.gmail.com`, port `587`,
+   your Gmail address as sender and username, and the app password by hand.
+   Resend, Postmark, Brevo and SES work too.
 5. **Connect** (top of the dashboard) **> Session pooler.** Copy that
    connection string for `DATABASE_URL`. Use the session pooler on port 5432,
    not the transaction pooler on 6543: the API and search keep a listening

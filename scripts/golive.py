@@ -809,6 +809,86 @@ def step_supabase_auth(ctx: Ctx) -> Result:
     return yours("Supabase doesn't know the shop's address yet", todo)
 
 
+
+GMAIL_TODO = [
+    "Turn on 2-Step Verification for the Gmail account at myaccount.google.com/security",
+    "Make an app password at myaccount.google.com/apppasswords (name it Bazaar). Copy the 16 letters",
+    "Supabase > Authentication > Emails > SMTP Settings: switch on Enable custom SMTP",
+    "Sender email and Username: the Gmail address. Sender name: the shop's name",
+    "Host: smtp.gmail.com  Port: 587  Password: the app password (not your normal Gmail password). Save",
+    "Authentication > Rate Limits: raise 'emails sent per hour' to 100 and save",
+]
+
+
+def step_smtp(ctx: Ctx) -> Result:
+    """Send sign-up and sign-in emails through Gmail instead of Supabase's rate-limited mailer."""
+    env = read_env()
+    ref = supabase_ref(env.get("SUPABASE_URL", ""))
+    if ctx.state.get("smtp_for") and ctx.state.get("smtp_for") == ref:
+        return already(f"emails go out through {ctx.state.get('smtp_user', 'your SMTP account')}")
+
+    token = os.environ.get("SUPABASE_ACCESS_TOKEN", "")
+    api = f"https://api.supabase.com/v1/projects/{ref}/config/auth"
+    if token and ref:
+        code, body = http_get(api, headers={"Authorization": f"Bearer {token}"})
+        if code == 200 and json.loads(body).get("smtp_host"):
+            current = json.loads(body)
+            ctx.remember("smtp_for", ref)
+            ctx.remember("smtp_user", current.get("smtp_user") or current.get("smtp_admin_email") or "")
+            return already(f"Supabase already sends through {current['smtp_host']}")
+
+    say("Supabase's own mailer sends about two emails an hour, so confirmation links stop arriving")
+    say("after the first couple of sign-ups. Gmail with an app password lifts that to ~500 a day.")
+    say("Make the app password first: turn on 2-Step Verification, then visit")
+    say("myaccount.google.com/apppasswords. It's typed here hidden, sent to Supabase once, and not saved.")
+    if ctx.dry:
+        would("set Supabase's SMTP to smtp.gmail.com:587 and raise the email rate limit to 100 an hour")
+        return done()
+
+    if not token and not ctx.yes and ref:
+        token = ctx.ask("Supabase access token from supabase.com/dashboard/account/tokens "
+                        "(press Enter to do it by hand instead)")
+    gmail = ""
+    if token and ref and not ctx.yes:
+        gmail = ctx.ask("Gmail address to send from", ctx.state.get("smtp_user") or env.get("ACME_EMAIL", ""))
+    app_password = ""
+    if gmail:
+        try:
+            app_password = getpass.getpass("    ? Gmail app password (16 letters, hidden): ").replace(" ", "")
+        except (EOFError, KeyboardInterrupt):
+            app_password = ""
+
+    if token and ref and gmail and app_password:
+        name = env.get("STORE_NAME") or env.get("NEXT_PUBLIC_STORE_NAME") or "The Bazaar"
+        settings = {
+            "smtp_admin_email": gmail,
+            "smtp_user": gmail,
+            "smtp_pass": app_password,
+            "smtp_host": "smtp.gmail.com",
+            "smtp_port": "587",
+            "smtp_sender_name": name,
+            "smtp_max_frequency": 30,
+            "rate_limit_email_sent": 100,
+        }
+        code, body = http_send("PATCH", api, settings, {"Authorization": f"Bearer {token}"})
+        app_password = ""
+        settings.pop("smtp_pass")
+        if code in (200, 201):
+            ctx.remember("smtp_for", ref)
+            ctx.remember("smtp_user", gmail)
+            did(f"Supabase now sends from {gmail} through Gmail, up to 100 emails an hour")
+            say("Try it: sign up on the shop with a new email address and the link should arrive in a minute.")
+            return done()
+        bad(f"Supabase answered {code}: {body[:200]}")
+        say("Doing it by hand instead:")
+
+    for t in GMAIL_TODO:
+        you(t)
+    if ctx.wait_for_you("Do that in Google and the Supabase dashboard."):
+        ctx.remember("smtp_for", ref)
+        return done()
+    return yours("confirmation emails still go through Supabase's rate-limited mailer", GMAIL_TODO)
+
 OVERRIDE_TEMPLATE = """\
 # Tailscale Funnel handles https, so Caddy serves plain http on port {port}.
 # Written by scripts/golive.py. Delete it when you move off Tailscale.
@@ -1660,6 +1740,7 @@ STEPS = [
     Step("tailscale", "Tailscale address and HTTPS", step_tailscale),
     Step("env", "Settings file (.env)", step_env),
     Step("supabase-auth", "Supabase knows the shop's address", step_supabase_auth),
+    Step("smtp", "Emails go out through Gmail", step_smtp),
     Step("override", "Tailscale compose file", step_override),
     Step("config", "Docker reads the settings", step_config),
     Step("start", "Build and start the shop", step_start),
