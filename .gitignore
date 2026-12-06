@@ -9,3 +9,7 @@ __pycache__/
 /backend/search/bin/
 node_modules/
 .next/
+
+# Per-machine files from scripts/golive.py
+.golive.json
+compose.override.yml

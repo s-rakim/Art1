@@ -133,7 +133,7 @@ def create_app() -> FastAPI:
                        internal_per_minute=settings.rate_limit_internal, internal_networks=settings.internal_networks)
     app.add_middleware(SecurityHeaders, hsts=settings.is_production, docs_paths=(f"{prefix}/docs",))
     if settings.trusted_hosts != ["*"]:
-        app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts + ["localhost", "api"])
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts + ["localhost", "127.0.0.1", "api"])
     # Image uploads may be bigger than ordinary JSON bodies; nothing else is.
     product = rf"{re.escape(prefix)}/seller/products/[0-9a-fA-F-]{{36}}"
     image_paths = re.compile(product + r"/images(/[0-9a-fA-F-]{36})?")

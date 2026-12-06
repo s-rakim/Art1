@@ -292,6 +292,44 @@ Run these before pushing. CI runs the backend ones on every push.
 
 Use `python -m pytest`, not plain `pytest`: the tests import the `app` package from the current folder, and only `python -m` puts it on the path.
 
+## Going live on your own PC with one script
+
+`scripts/golive.py` walks through the setup guide (your PC as the server, Tailscale Funnel for the https address) and does every part it can by itself. It needs Python 3.9 or newer and nothing else from pip. On Windows, `winget install Python.Python.3.13` gets you one.
+
+```bash
+python scripts/golive.py --dry-run   # see what it would do first; changes nothing
+python scripts/golive.py             # do it
+```
+
+It goes in this order, and checks each step before doing it, so running it again only picks up what's left:
+
+| Step | What the script does | What you do |
+| --- | --- | --- |
+| `tools` | Checks Git, Docker (Compose 2.24 or newer) and Tailscale, and offers to install what's missing with winget or Homebrew. The GitHub CLI is optional but lets it do the phone app steps too | Restart after Docker Desktop installs |
+| `docker` | Starts Docker Desktop if it isn't running and waits for the engine | |
+| `tailscale` | Signs in if needed and reads your `.ts.net` address | Turn on MagicDNS and HTTPS Certificates in the Tailscale admin page |
+| `env` | Copies `.env.example` to `.env`, generates the portal key and payment token, fills in the domain, currency, time zone and map, and checks the Supabase values you paste (wrong port, leftover brackets, direct connection, mismatched project) | Create the Supabase project and paste five values |
+| `supabase-auth` | Sets the Site URL and redirect URL through Supabase's API if you give it an access token | Or set them by hand |
+| `override` | Writes `compose.override.yml` so Caddy serves on port 8080 behind Tailscale | |
+| `config` | `docker compose config -q` | |
+| `start` | `docker compose up -d --build`, then waits until every service is up and shows the migrate log if not | |
+| `funnel` | `tailscale funnel --bg 8080` | Enable Funnel from the link the first time |
+| `check` | Opens `/api/v1/status` on the PC and through your public address | Try it on your phone with Wi-Fi off |
+| `admin` | Checks your account exists and is confirmed, then runs `make-admin` | Sign up on the site and click the email link |
+| `console` | Lists what to set | Set the till, shipping, tax, rider pay, rent and payouts |
+| `app-settings` | Sets the three `EXPO_PUBLIC_*` Actions variables with the GitHub CLI | Or add them on github.com |
+| `signing-key` | Makes `bazaar-release.jks` in Documents with keytool and puts the four signing secrets on GitHub | Pick the key password and keep the file safe |
+| `release` | Runs the mobile release workflow for the version in `mobile/app.json` | Install the APK when it's built |
+| `keep-awake` | Stops the PC sleeping when plugged in and checks Docker Desktop starts at sign-in | |
+| `backup` | One `pg_dump` into `bazaar-backups` in your home folder | Copy that folder off the PC now and then |
+| `schedule-backup` | A weekly backup, Sundays at 3 AM (Task Scheduler on Windows, cron elsewhere) | |
+
+Useful options: `--only start,funnel` or `--from admin` to run part of it, `--skip signing-key`, `--yes` to run without stopping to ask (anything that needs you is listed at the end), `--port 8081` if something else has 8080, `--rebuild` after changing `.env`, and `python scripts/golive.py backup` for a single backup.
+
+Your answers that aren't secret (the address, your email, what you've ticked off) are kept in `.golive.json` next to `compose.yml`. Secrets only ever go in `.env`, and the Supabase access token isn't saved at all. Both files stay out of git.
+
+Moving from Tailscale to your own domain later (section 16 of the guide) isn't in the script, because it needs router changes only you can make.
+
 ## Putting it online
 
 [DEPLOY.md](DEPLOY.md) is the full guide, about an hour the first time. The short version, on an Oracle Cloud Ampere (ARM) server with Ubuntu 24.04:

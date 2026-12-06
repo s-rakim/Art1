@@ -58,6 +58,12 @@ services:
       <<: *site
       SEARCH_URL: http://search:8080
       REDIS_URL: redis://redis:6379/0
+      # Each of the WEB_CONCURRENCY workers opens up to this many database
+      # connections, plus one for live updates. Supabase's session pooler
+      # allows 15 in all on the smaller plans, shared with search, the
+      # worker, backups and make-admin, so keep this low there.
+      DB_POOL_MIN: ${DB_POOL_MIN:-1}
+      DB_POOL_MAX: ${DB_POOL_MAX:-2}
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_started }
@@ -85,6 +91,7 @@ services:
     # Only the database address: the search service never sees the other secrets.
     environment:
       DATABASE_URL: ${SEARCH_DATABASE_URL:-${DATABASE_URL}}
+      DB_POOL_MAX: ${SEARCH_DB_POOL_MAX:-2}
     depends_on:
       migrate: { condition: service_completed_successfully }
     deploy:
@@ -172,7 +179,7 @@ services:
         frontend: ./frontend
         brandkit: ./clients/brand
     environment:
-      AllowedHosts: "${SITE_DOMAIN};hub;localhost"
+      AllowedHosts: "${SITE_DOMAIN};hub;localhost;127.0.0.1"
       Hub__ApiUrl: http://api:8000/
       Hub__SupabaseUrl: ${SUPABASE_URL}
       Hub__SupabaseAnonKey: ${SUPABASE_ANON_KEY}

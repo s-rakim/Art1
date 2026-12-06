@@ -1,0 +1,4 @@
+# Keep LF line endings everywhere, also on Windows checkouts. The scripts,
+# Caddyfile and SQL run inside Linux containers, and a CRLF shell script
+# fails there with "bash\r: No such file or directory".
+* text=auto eol=lf

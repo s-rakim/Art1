@@ -11,7 +11,7 @@ both clients run this script at image build time and get:
     layout.css          the page frame (header, navigation, tables, maps) both clients share
     logo.svg            the awning mark, white, for the blue header
     logo-dark.svg       the same mark in the primary blue, for light surfaces
-    img/background*.webp  the wallpapers, copied as they are
+    img/background*.webp  the wallpapers, copied as they are, if the web app still has any
 
 Usage: python3 build_brand.py <frontend dir> <output dir>
 """
@@ -65,12 +65,14 @@ def main(frontend: Path, out: Path) -> None:
     shutil.copytree(kit / "vendor", out / "vendor", dirs_exist_ok=True)
     # Logo, header tile and wallpapers, exactly as the web app serves them.
     (out / "img").mkdir(exist_ok=True)
-    wanted = ["logo.png", "logo-tile.png", "background.webp", "background-dark.webp"]
-    for name in wanted:
+    for name in ("logo.png", "logo-tile.png"):
         src = frontend / "public/img" / name
         if not src.exists():
             raise SystemExit(f"frontend/public/img/{name} is missing")
         shutil.copyfile(src, out / "img" / name)
+    # The web app went to a plain background, so the wallpapers may be gone.
+    for src in sorted((frontend / "public/img").glob("background*.webp")):
+        shutil.copyfile(src, out / "img" / src.name)
     print(f"brand assets written to {out}")
 
 
