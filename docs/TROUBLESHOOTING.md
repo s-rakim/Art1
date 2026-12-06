@@ -128,7 +128,7 @@ The address hasn't signed up on this site, or it signed up on a different Supaba
 
 ### Sign-in emails never arrive, or the link opens the wrong site
 
-Supabase's built-in mailer sends only a few emails an hour. Plug in an SMTP provider before launch (DEPLOY.md step 1.4). A confirmation link that goes to the wrong place means the Site URL or redirect URLs in Supabase's Authentication settings don't include your domain: `https://yourdomain.com/**`, plus `https://localhost/**` or `http://localhost:3000/**` for local work.
+Supabase's built-in mailer sends only a few emails an hour. Plug in an SMTP provider before launch (DEPLOY.md step 1.4, or `python scripts/golive.py --only smtp` for Gmail). If the sign-up page says a link was emailed but the address already has an account, Supabase sends nothing on purpose; the page now sends those people to the login page instead. A confirmation link that goes to the wrong place means the Site URL or redirect URLs in Supabase's Authentication settings don't include your domain: `https://yourdomain.com/**`, plus `https://localhost/**` or `http://localhost:3000/**` for local work.
 
 ### The portal shows 404 for `/portal/login` when run by hand
 
