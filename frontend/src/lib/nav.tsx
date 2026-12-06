@@ -7,7 +7,7 @@ import {
 // Every place the app links between its areas reads from this file: the side column inside
 // each area and the menu in the header. Change a label or a route here and both follow.
 
-export type NavItem = { href: string; label: string; icon?: ReactNode; count?: number; exact?: boolean; blurb?: string };
+export type NavItem = { href: string; label: string; icon?: ReactNode; count?: number; exact?: boolean; blurb?: string; customersOnly?: boolean };
 export type NavSection = { caption?: string; items: NavItem[] };
 export type Area = { key: "vendor" | "rider" | "admin"; label: string; title: string; href: string; role: string; icon: ReactNode; sections: NavSection[] };
 
@@ -28,7 +28,7 @@ export const YOU_LINKS: NavItem[] = [
 ];
 
 export const SELL_LINKS: NavItem[] = [
-  { href: "/sell", label: "Rent a stall", icon: <Store />, exact: true, blurb: "What a stall gets you and how renting works" },
+  { href: "/sell", label: "Rent a stall", icon: <Store />, exact: true, customersOnly: true, blurb: "What a stall gets you and how renting works" },
   { href: "/sell/apply", label: "Apply for a stall", icon: <Megaphone />, blurb: "Tell us about your shop, we reply within two days" },
   { href: "/sell#contact", label: "Talk to the market team", icon: <Message />, blurb: "Prices are set per stall, ask us for yours" },
 ];

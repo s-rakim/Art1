@@ -13,6 +13,10 @@ export type AuthState = {
   roles: string[];
 };
 
+/** Accounts that already work here. They have nothing to apply for, so the "come work with us" bits stay out of their way. */
+export const STAFF_ROLES = ["admin", "vendor", "rider"];
+export const isStaff = (roles: string[]) => roles.some((r) => STAFF_ROLES.includes(r === "seller" ? "vendor" : r));
+
 export function useAuth(): AuthState {
   const [state, setState] = useState<AuthState>({ ready: !AUTH_ENABLED, session: null, token: null, email: null, roles: [] });
 

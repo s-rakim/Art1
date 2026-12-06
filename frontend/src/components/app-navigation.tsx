@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { create } from "zustand";
+import { isStaff, useAuth } from "@/lib/auth";
 import { isActive, type NavSection } from "@/lib/nav";
 
 export type { NavItem, NavSection } from "@/lib/nav";
@@ -21,6 +22,8 @@ export function AppNavigation({ sections, footer, label }: { sections: NavSectio
   const path = usePathname();
   const open = useNavDrawer((s) => s.open);
   const setOpen = useNavDrawer((s) => s.set);
+  const { roles } = useAuth();
+  const staff = isStaff(roles);
 
   useEffect(() => setOpen(false), [path, setOpen]);
   useEffect(() => {
@@ -34,7 +37,7 @@ export function AppNavigation({ sections, footer, label }: { sections: NavSectio
     <div key={i}>
       {s.caption && <p className="nav-caption">{s.caption}</p>}
       <ul className="flex flex-col gap-1">
-        {s.items.map((item) => {
+        {s.items.filter((item) => !(staff && item.customersOnly)).map((item) => {
           const on = isActive(path, item);
           return (
             <li key={item.href + item.label}>

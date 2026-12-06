@@ -16,7 +16,7 @@ export default async function AccountPage() {
     ["Bag", "/cart", "Pick up where you left off.", <Bag key="b" />],
   ];
   if (user.roles.includes("vendor") || user.demo) cards.push(["Vendor dashboard", "/seller", "Sales, stock, payments and dispatch.", <Store key="v" />]);
-  else cards.push(["Rent a stall", "/sell", "Open your own shop in the market.", <Store key="v" />]);
+  else if (!user.roles.some((r) => r === "admin" || r === "rider")) cards.push(["Rent a stall", "/sell", "Open your own shop in the market.", <Store key="v" />]);
   if (user.roles.includes("rider") || user.demo) cards.push(["Rider app", "/rider", "Your deliveries and shift.", <Bike key="r" />]);
   if (user.roles.includes("admin") || user.demo) cards.push(["Admin", "/admin", "Market operations.", <AdminIcon key="a" />]);
 
