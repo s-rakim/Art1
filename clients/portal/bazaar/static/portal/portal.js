@@ -160,6 +160,22 @@
     });
   });
 
+  // Greeting: the server only knows its own clock, so the visitor's clock picks the part
+  // of the day. Morning 5:00-11:59, afternoon 12:00-16:59, evening the rest (same as the
+  // storefront, hub and phone app). Rechecked every minute so it moves on with the day.
+  function greet() {
+    var h = new Date().getHours();
+    var part = h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 17 ? "Good afternoon" : "Good evening";
+    document.querySelectorAll("[data-greeting]").forEach(function (el) {
+      var name = el.getAttribute("data-greeting");
+      var text = name ? part + ", " + name : part;
+      if (el.textContent !== text) el.textContent = text;
+    });
+  }
+  greet();
+  setInterval(greet, 60000);
+  document.body.addEventListener("htmx:afterSwap", greet);
+
   // Flash a row green after an inline save.
   document.body.addEventListener("htmx:afterSwap", function (e) {
     if (e.target && e.target.tagName === "TR") {

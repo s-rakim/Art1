@@ -3,8 +3,9 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
-// No "Good night" for the small hours: it reads like a goodbye, so late night stays "Good evening".
-const part = (h: number) => (h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 18 ? "Good afternoon" : "Good evening");
+// Morning 5:00-11:59, afternoon 12:00-16:59, evening from 17:00 through to 4:59. The same hours are
+// used in the portal, the hub and the phone app. No "Good night": it reads like a goodbye.
+const part = (h: number) => (h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 17 ? "Good afternoon" : "Good evening");
 
 /** First word of a name, tidied up, and only if it looks like a name. */
 function firstName(full: unknown): string | null {
