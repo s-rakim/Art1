@@ -319,12 +319,12 @@ It goes in this order, and checks each step before doing it, so running it again
 | `console` | Lists what to set | Set the till, shipping, tax, rider pay, rent and payouts |
 | `app-settings` | Sets the three `EXPO_PUBLIC_*` Actions variables with the GitHub CLI | Or add them on github.com |
 | `signing-key` | Makes `bazaar-release.jks` in Documents with keytool and puts the four signing secrets on GitHub | Pick the key password and keep the file safe |
-| `release` | Runs the mobile release workflow for the version in `mobile/app.json` | Install the APK when it's built |
+| `release` | Runs the mobile release workflow, waits for the build (20 to 40 minutes), downloads the APK to your Downloads folder and checks its checksum. If a release already exists for a different address it builds under a new tag, like `mobile-v1.0.0-2`, so you don't need to bump the version. `--no-wait` starts the build and leaves it; `--only release` later picks it up | Install the APK on the phones |
 | `keep-awake` | Stops the PC sleeping when plugged in and checks Docker Desktop starts at sign-in | |
 | `backup` | One `pg_dump` into `bazaar-backups` in your home folder | Copy that folder off the PC now and then |
 | `schedule-backup` | A weekly backup, Sundays at 3 AM (Task Scheduler on Windows, cron elsewhere) | |
 
-Useful options: `--only start,funnel` or `--from admin` to run part of it, `--skip signing-key`, `--yes` to run without stopping to ask (anything that needs you is listed at the end), `--port 8081` if something else has 8080, `--rebuild` after changing `.env`, and `python scripts/golive.py backup` for a single backup.
+Useful options: `--only start,funnel` or `--from admin` to run part of it, `--skip signing-key`, `--yes` to run without stopping to ask (anything that needs you is listed at the end), `--port 8081` if something else has 8080, `--rebuild` after changing `.env`, `--no-wait` to start the APK build without waiting for it, and `python scripts/golive.py backup` for a single backup.
 
 Your answers that aren't secret (the address, your email, what you've ticked off) are kept in `.golive.json` next to `compose.yml`. Secrets only ever go in `.env`, and the Supabase access token isn't saved at all. Both files stay out of git.
 
