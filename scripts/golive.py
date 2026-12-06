@@ -21,6 +21,8 @@ safe and only picks up what's left.
     python scripts/golive.py --only start,funnel
     python scripts/golive.py --from admin
     python scripts/golive.py backup        one database backup (used by the weekly task)
+    python scripts/golive.py role you@example.com seller
+                                           give an account a role: customer, seller or admin
 
 Only the Python standard library is used. Python 3.9 or newer.
 """
@@ -1479,6 +1481,21 @@ STEPS = [
 NEEDS_STACK = {"check", "admin", "console", "backup"}
 
 
+def set_role(role_args: list[str]) -> int:
+    """python scripts/golive.py role EMAIL ROLE, run through the API container."""
+    roles = ("customer", "seller", "admin")
+    if len(role_args) != 2 or role_args[1].lower() not in roles + ("rider",):
+        print("Usage: python scripts/golive.py role EMAIL ROLE")
+        print("ROLE is customer, seller or admin. Riders are hired from Admin > Riders in the console.")
+        return 2
+    email, role = role_args[0], role_args[1].lower()
+    cmd = compose() + ["exec", "-T", "api", "python", "-m", "app.cli", "set-role", email, role]
+    proc = subprocess.run(cmd, cwd=ROOT)
+    if proc.returncode != 0 and role != "rider":
+        print("If that says the service isn't running, start the shop first: docker compose up -d")
+    return proc.returncode
+
+
 def pick_steps(args: argparse.Namespace) -> list[Step]:
     names = [s.name for s in STEPS]
     if args.command == "backup":
@@ -1506,7 +1523,9 @@ def main(argv: list[str] | None = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Steps, in order:\n" + "\n".join(f"  {s.name:<16} {s.title}" for s in STEPS),
     )
-    parser.add_argument("command", nargs="?", choices=["backup"], help="backup: just make one database backup")
+    parser.add_argument("command", nargs="?", choices=["backup", "role"],
+                        help="backup: one database backup. role EMAIL ROLE: set an account's role")
+    parser.add_argument("role_args", nargs="*", metavar="EMAIL ROLE", help=argparse.SUPPRESS)
     parser.add_argument("--dry-run", action="store_true", help="show what would happen, change nothing")
     parser.add_argument("--list", action="store_true", help="list the steps and stop")
     parser.add_argument("--only", help="run just these steps, e.g. --only start,funnel")
@@ -1522,6 +1541,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "backup":
         args.yes = True
+    if args.command == "role":
+        return set_role(args.role_args)
 
     if args.list:
         for i, s in enumerate(STEPS, 1):

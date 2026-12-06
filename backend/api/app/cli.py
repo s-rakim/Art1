@@ -1,6 +1,7 @@
 """Operator commands, run inside the api container:
 
     python -m app.cli make-admin someone@example.com
+    python -m app.cli set-role someone@example.com customer|seller|admin
     python -m app.cli export-openapi > openapi.json
     python -m app.cli register-mpesa-urls
 
@@ -19,7 +20,23 @@ import asyncpg
 from .config import get_settings
 
 
+ROLES = ("customer", "seller", "admin")
+
+
 async def make_admin(email: str) -> int:
+    return await set_role(email, "admin")
+
+
+async def set_role(email: str, role: str) -> int:
+    """What the admin API's PATCH /admin/users/{id} does: change the role in
+    profiles and mirror it into the sign-in token. Riders are hired from
+    Admin > Riders instead, because hiring sets up their rider record too."""
+    if role == "rider":
+        print("Riders are hired from Admin > Riders, which also sets up their rider record.")
+        return 2
+    if role not in ROLES:
+        print(f"Unknown role {role!r}. Use one of: {', '.join(ROLES)}.")
+        return 2
     settings = get_settings()
     conn = await asyncpg.connect(settings.database_url, statement_cache_size=0)
     try:
@@ -41,13 +58,13 @@ async def make_admin(email: str) -> int:
         if uid is None:
             print(f"No account for {email}. Sign up on the site with that address first.")
             return 1
-        await conn.execute("update profiles set role = 'admin' where id = $1", uid)
+        await conn.execute("update profiles set role = $2 where id = $1", uid, role)
     finally:
         await conn.close()
     from .supabase_admin import sync_app_roles
 
-    await sync_app_roles(settings, uid, "admin")
-    print(f"{email} is now an admin.")
+    await sync_app_roles(settings, uid, role)
+    print(f"{email} is now {'an admin' if role == 'admin' else 'a ' + role}. They need to sign out and back in.")
     return 0
 
 
@@ -97,6 +114,8 @@ async def register_mpesa_urls() -> int:
 def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[0] == "make-admin":
         return asyncio.run(make_admin(argv[1]))
+    if len(argv) == 3 and argv[0] == "set-role":
+        return asyncio.run(set_role(argv[1], argv[2].lower()))
     if argv == ["export-openapi"]:
         return export_openapi()
     if argv == ["register-mpesa-urls"]:
