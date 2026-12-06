@@ -6,9 +6,9 @@ import { useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { AUTH_ENABLED } from "@/lib/config";
 import { useChanged } from "@/lib/hooks";
-import { areasFor, isActive, RIDE_LINKS, SELL_LINKS, SHOP_LINKS, type Area, type NavItem } from "@/lib/nav";
+import { areasFor, isActive, RIDE_LINKS, SELL_LINKS, type Area, type NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { Grid, Tag } from "./icons";
+import { Grid } from "./icons";
 import {
   NavigationMenu,
   NavigationMenuArrow,
@@ -22,14 +22,13 @@ import {
   navigationMenuTriggerStyle,
 } from "./ui/navigation-menu-1";
 
-export type Department = { href: string; label: string };
-
 /**
  * The site's main menu, in the blue header. Shop and Sell for everyone; Vendor, Rider and Admin
- * once your account has that role. From 1024px up each one is its own trigger; below that they
- * fold into a single Menu button with the same links stacked.
+ * once your account has that role. Shop is a plain link home: deals, new in, stores, wholesale
+ * and the departments all sit on the homepage already, so it doesn't need a panel of its own.
+ * From 1024px up each item is its own trigger; below that they fold into one Menu button.
  */
-export function SiteNav({ departments }: { departments: Department[] }) {
+export function SiteNav() {
   const path = usePathname();
   const { roles, ready } = useAuth();
   const areas = areasFor(roles, !AUTH_ENABLED);
@@ -49,7 +48,6 @@ export function SiteNav({ departments }: { departments: Department[] }) {
   const inArea = (a: Area) => path === a.href || path.startsWith(`${a.href}/`);
   const shopping = !areas.some(inArea) && !/^\/(seller|admin|rider)(\/|$)/.test(path) && !path.startsWith("/sell");
 
-  const shopPanel = <ShopPanel path={path} departments={departments} />;
   const sellPanel = !vendor ? <SellPanel path={path} rider={rider} /> : null;
 
   return (
@@ -57,9 +55,14 @@ export function SiteNav({ departments }: { departments: Department[] }) {
       {/* Wide screens: one trigger per area. */}
       <NavigationMenu value={wide} onValueChange={take(setWide)} aria-label="Main" className="hidden h-full lg:flex">
         <NavigationMenuList>
-          <NavigationMenuItem value="shop">
-            <NavigationMenuTrigger data-current={shopping ? "" : undefined} className="data-[current]:bg-white/15">Shop</NavigationMenuTrigger>
-            <NavigationMenuContent>{shopPanel}</NavigationMenuContent>
+          <NavigationMenuItem>
+            <NavigationMenuLink
+              render={<Link href="/" />}
+              active={shopping}
+              className={cn(navigationMenuTriggerStyle(), "p-0 px-3 data-[active]:bg-white/15 data-[active]:text-background-plain-text!")}
+            >
+              Shop
+            </NavigationMenuLink>
           </NavigationMenuItem>
           {sellPanel && (
             <NavigationMenuItem value="sell">
@@ -77,7 +80,7 @@ export function SiteNav({ departments }: { departments: Department[] }) {
                     <NavigationMenuLink
                       render={<Link href={a.href} />}
                       active={inArea(a)}
-                      className={cn(navigationMenuTriggerStyle(), "p-0 px-3 data-[active]:bg-white/15 data-[active]:text-background-plain-text")}
+                      className={cn(navigationMenuTriggerStyle(), "p-0 px-3 data-[active]:bg-white/15 data-[active]:text-background-plain-text!")}
                     >
                       {a.label}
                     </NavigationMenuLink>
@@ -105,9 +108,12 @@ export function SiteNav({ departments }: { departments: Department[] }) {
               <span className="hidden sm:inline">Menu</span>
             </NavigationMenuTrigger>
             <NavigationMenuContent className="max-h-[calc(100dvh-70px)] overflow-y-auto overscroll-contain sm:w-[min(560px,calc(100vw-40px))]">
-              {shopPanel}
-              {sellPanel && <Divider>{sellPanel}</Divider>}
-              {ready && areas.map((a) => <Divider key={a.key}><AreaPanel area={a} path={path} titled /></Divider>)}
+              {sellPanel}
+              {ready &&
+                areas.map((a, i) => {
+                  const panel = <AreaPanel key={a.key} area={a} path={path} titled />;
+                  return i === 0 && !sellPanel ? panel : <Divider key={a.key}>{panel}</Divider>;
+                })}
             </NavigationMenuContent>
           </NavigationMenuItem>
         </NavigationMenuList>
@@ -149,34 +155,6 @@ function Row({ item, path }: { item: NavItem; path: string }) {
         </span>
       </NavigationMenuLink>
     </li>
-  );
-}
-
-function ShopPanel({ path, departments }: { path: string; departments: Department[] }) {
-  return (
-    <div className="grid gap-2 sm:w-[560px] sm:grid-cols-[1fr_200px]">
-      <div>
-        <Caption>Browse</Caption>
-        <ul>
-          {SHOP_LINKS.filter((l) => l.href !== "/").map((l) => <Row key={l.href} item={l} path={path} />)}
-        </ul>
-      </div>
-      {departments.length > 0 && (
-        <div className="sm:border-l sm:border-border sm:pl-2">
-          <Caption>Departments</Caption>
-          <ul className="grid grid-cols-2 sm:grid-cols-1">
-            {departments.map((d) => (
-              <li key={d.href}>
-                <NavigationMenuLink render={<Link href={d.href} />} active={isActive(path, d)} closeOnClick className="items-center py-1.5">
-                  <Tag size={18} className="shrink-0 text-maxcontrast" />
-                  <span className="truncate">{d.label}</span>
-                </NavigationMenuLink>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
   );
 }
 
