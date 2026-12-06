@@ -6,7 +6,7 @@
 <AuthorizeView>
 <div class="page-head">
     <div>
-        <h1 class="heading">@Greeting(context.User)</h1>
+        <h1 class="heading"><span data-greeting="@(context.User.FindFirstValue(HubClaims.FirstName) ?? "")">@Greeting(context.User)</span></h1>
         <p>Tools for moving data in and out of @Options.Value.StoreName: spreadsheets, point-of-sale exports, bank and M-Pesa messages.</p>
     </div>
 </div>
@@ -31,9 +31,11 @@
 @code {
     private static string Greeting(ClaimsPrincipal user)
     {
+        // The server's clock is only a first guess; hub.js swaps in the part of the day from the
+        // viewer's own clock once the page loads. Morning 5:00-11:59, afternoon 12:00-16:59,
+        // evening the rest, so before 5am still counts as the evening.
         var hour = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.Local).Hour;
-        // Before 5am still counts as the evening.
-        var part = hour is >= 5 and < 12 ? "Good morning" : hour is >= 12 and < 18 ? "Good afternoon" : "Good evening";
+        var part = hour is >= 5 and < 12 ? "Good morning" : hour is >= 12 and < 17 ? "Good afternoon" : "Good evening";
         var name = user.FindFirstValue(HubClaims.FirstName);
         return string.IsNullOrEmpty(name) ? part : $"{part}, {name}";
     }

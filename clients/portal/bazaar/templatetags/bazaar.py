@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django import template
 from django.utils import timezone
+from django.utils.html import format_html
 
 register = template.Library()
 
@@ -65,13 +66,20 @@ def status_tone(status) -> str:
     return "chip-info"
 
 
+def day_part(hour: int) -> str:
+    # Morning 5:00-11:59, afternoon 12:00-16:59, evening the rest. Before 5am still counts
+    # as the evening, not "Good night", which sounds like a goodbye. portal.js has the same hours.
+    return "Good morning" if 5 <= hour < 12 else "Good afternoon" if 12 <= hour < 17 else "Good evening"
+
+
 @register.simple_tag
 def greeting(me) -> str:
-    hour = timezone.localtime().hour
-    # Before 5am still counts as the evening, not "Good night", which sounds like a goodbye.
-    part = "Good morning" if 5 <= hour < 12 else "Good afternoon" if 12 <= hour < 18 else "Good evening"
+    # The server's clock is only a first guess; portal.js swaps in the part of the day from the
+    # visitor's own clock as soon as the page loads.
+    part = day_part(timezone.localtime().hour)
     name = (me or {}).get("first_name") or ""
-    return f"{part}, {name}" if name else part
+    text = f"{part}, {name}" if name else part
+    return format_html('<span data-greeting="{}">{}</span>', name, text)
 
 
 # Filled Material Design Icons, the set Nextcloud uses (Apache 2.0).
