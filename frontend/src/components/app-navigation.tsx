@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { isActive, type NavSection } from "@/lib/nav";
-import { RandomLetterSwap } from "./ui/random-letter-swap";
 
 export type { NavItem, NavSection } from "@/lib/nav";
 
@@ -42,7 +41,7 @@ export function AppNavigation({ sections, footer, label }: { sections: NavSectio
               <Link href={item.href} aria-current={on ? "page" : undefined} className="nav-entry">
                 {item.icon ?? <span className="w-[34px] shrink-0" aria-hidden />}
                 <span className="min-w-0 flex-1 truncate">
-                  <RandomLetterSwap label={item.label} staggerDuration={0.025} transition={{ duration: 0.6, type: "spring" }} />
+                  {item.label}
                 </span>
                 {item.count ? <span className={`counter ${on ? "counter-highlighted" : ""}`}>{item.count > 99 ? "99+" : item.count}</span> : null}
               </Link>
