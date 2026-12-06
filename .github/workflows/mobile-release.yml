@@ -108,7 +108,10 @@ jobs:
       - name: Build the APK
         working-directory: mobile/android
         run: |
-          echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" >> gradle.properties
+          # prebuild leaves no newline at the end of this file, so a plain echo
+          # glues our line onto the last one (the inline modules list) and the
+          # build dies parsing "[]org.gradle.jvmargs=...". Start on a new line.
+          printf '\n%s\n' "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" >> gradle.properties
           ./gradlew assembleRelease --no-daemon \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
             $(cat "$RUNNER_TEMP/signing.args")
