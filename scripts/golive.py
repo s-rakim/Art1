@@ -895,8 +895,17 @@ def running_services(ctx: Ctx) -> dict[str, str]:
 def step_start(ctx: Ctx) -> Result:
     """docker compose up -d --build, then check every part came up."""
     states = running_services(ctx)
-    if not ctx.rebuild and all(states.get(s) == "running" for s in SERVICES):
+    address = site_address(ctx)
+    # The address is baked into the web app, portal and hub when they're built, so a new one
+    # means building again even if everything is up.
+    built_for = ctx.state.get("built_for")
+    moved = bool(built_for) and built_for != address
+    if not ctx.rebuild and not moved and all(states.get(s) == "running" for s in SERVICES):
+        if not built_for:
+            ctx.remember("built_for", address)
         return already("all of " + ", ".join(SERVICES) + " are up (use --rebuild to build again)")
+    if moved:
+        say(f"The shop was built for {built_for}. Building it again for {address}.")
     say("The first build takes 10 to 30 minutes. Lots of text scrolling past is normal.")
     proc = ctx.run(compose() + ["up", "-d", "--build"], check=False)
     if ctx.dry:
@@ -910,6 +919,7 @@ def step_start(ctx: Ctx) -> Result:
     for _ in range(40):
         states = running_services(ctx)
         if all(states.get(s) == "running" for s in SERVICES):
+            ctx.remember("built_for", address)
             did("all of " + ", ".join(SERVICES) + " are up")
             return done()
         if states.get("migrate") == "exited" and not states.get("api"):
