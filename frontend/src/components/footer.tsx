@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { STORE_NAME } from "@/lib/config";
+import { CustomersOnly } from "./customers-only";
 import { Store, Truck } from "./icons";
 
-const cols: Array<[string, Array<[string, string]>]> = [
+// The middle column is all about applying, so staff accounts don't get it.
+const cols: Array<[string, Array<[string, string]>, boolean?]> = [
   ["Shop", [["Today's deals", "/deals"], ["New in", "/search?sort=newest"], ["All stores", "/stores"], ["Wholesale", "/wholesale"]]],
-  ["Work with us", [["Rent a stall", "/sell"], ["Talk to the market team", "/sell#contact"], ["How applying works", "#apply"], ["Log in", "/login"]]],
+  ["Work with us", [["Rent a stall", "/sell"], ["Talk to the market team", "/sell#contact"], ["How applying works", "#apply"], ["Log in", "/login"]], true],
   ["Help", [["Your orders", "/orders"], ["Returns", "/help/returns"], ["Shipping", "/help/shipping"], ["Buyer protection", "/help/protection"]]],
 ];
 
@@ -64,7 +66,9 @@ function Apply() {
 export function Footer() {
   return (
     <footer className="mt-16 border-t border-border px-4 pt-8 pb-6 text-[14px] md:px-6">
-      <Apply />
+      <CustomersOnly>
+        <Apply />
+      </CustomersOnly>
       <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div>
           <p className="font-semibold">{STORE_NAME}</p>
@@ -72,16 +76,19 @@ export function Footer() {
             A market of independent shops under one roof. Every store here rents its own stall, sets its own prices, and ships its own orders.
           </p>
         </div>
-        {cols.map(([title, links]) => (
-          <div key={title}>
-            <p className="mb-1 font-semibold">{title}</p>
-            <ul>
-              {links.map(([label, href]) => (
-                <li key={href}><Link href={href} className="text-maxcontrast hover:text-main-text hover:underline">{label}</Link></li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {cols.map(([title, links, apply]) => {
+          const col = (
+            <div key={title}>
+              <p className="mb-1 font-semibold">{title}</p>
+              <ul>
+                {links.map(([label, href]) => (
+                  <li key={href}><Link href={href} className="text-maxcontrast hover:text-main-text hover:underline">{label}</Link></li>
+                ))}
+              </ul>
+            </div>
+          );
+          return apply ? <CustomersOnly key={title}>{col}</CustomersOnly> : col;
+        })}
       </div>
       <p className="mt-8 text-[13px] text-maxcontrast">
         © {new Date().getFullYear()} {STORE_NAME}. Prices include the seller&apos;s fees; taxes are added at checkout.

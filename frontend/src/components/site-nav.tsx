@@ -23,7 +23,7 @@ import {
 } from "./ui/navigation-menu-1";
 
 /**
- * The site's main menu, in the blue header. Shop and Sell for everyone; Vendor, Rider and Admin
+ * The site's main menu, in the blue header. Shop for everyone, Sell for shoppers; Vendor, Rider and Admin
  * once your account has that role. Shop is a plain link home: deals, new in, stores, wholesale
  * and the departments all sit on the homepage already, so it doesn't need a panel of its own.
  * From 1024px up each item is its own trigger; below that they fold into one Menu button.
@@ -32,8 +32,8 @@ export function SiteNav() {
   const path = usePathname();
   const { roles, ready } = useAuth();
   const areas = areasFor(roles, !AUTH_ENABLED);
-  const vendor = areas.some((a) => a.key === "vendor");
-  const rider = areas.some((a) => a.key === "rider");
+  // Admins, vendors and riders already work here, so the Sell menu (all applying) is for everyone else.
+  const staff = areas.length > 0;
   // Controlled so the panel shuts on navigation, including the browser's back button. The wide
   // and narrow menus each keep their own, or the hidden one would open its (portaled) panel too.
   const [wide, setWide] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export function SiteNav() {
   const inArea = (a: Area) => path === a.href || path.startsWith(`${a.href}/`);
   const shopping = !areas.some(inArea) && !/^\/(seller|admin|rider)(\/|$)/.test(path) && !path.startsWith("/sell");
 
-  const sellPanel = !vendor ? <SellPanel path={path} rider={rider} /> : null;
+  const sellPanel = !staff ? <SellPanel path={path} /> : null;
 
   return (
     <>
@@ -158,17 +158,13 @@ function Row({ item, path }: { item: NavItem; path: string }) {
   );
 }
 
-function SellPanel({ path, rider }: { path: string; rider: boolean }) {
+function SellPanel({ path }: { path: string }) {
   return (
     <div className="sm:w-[360px]">
       <Caption>Sell here</Caption>
       <ul>{SELL_LINKS.map((l) => <Row key={l.href} item={l} path={path} />)}</ul>
-      {!rider && (
-        <>
-          <Caption>Ride with us</Caption>
-          <ul>{RIDE_LINKS.map((l) => <Row key={l.href} item={l} path={path} />)}</ul>
-        </>
-      )}
+      <Caption>Ride with us</Caption>
+      <ul>{RIDE_LINKS.map((l) => <Row key={l.href} item={l} path={path} />)}</ul>
     </div>
   );
 }
